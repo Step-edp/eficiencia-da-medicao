@@ -231,6 +231,9 @@ export function PreFaturamentoPanel() {
               </dd>
             </div>
           </dl>
+          {atual.observacao ? (
+            <p className="prefaturamento-feriados">Feriados: {atual.observacao}</p>
+          ) : null}
           {atual.linhas.length > 0 ? (
             <div className="prefaturamento-tabela-wrap">
               <table className="prefaturamento-tabela">

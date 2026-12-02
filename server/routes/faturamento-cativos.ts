@@ -22,6 +22,7 @@ type Linha = {
   linhas: Record<string, string>[]
   importado_em: string
   importado_por: string
+  observacao: string
 }
 
 function apresentar(linha: Linha) {
@@ -39,6 +40,7 @@ function apresentar(linha: Linha) {
     linhas: linha.linhas ?? [],
     importadoEm: linha.importado_em,
     importadoPor: linha.importado_por,
+    observacao: linha.observacao || '',
   }
 }
 
@@ -48,7 +50,7 @@ export async function listarEscalas(req: Request, res: Response) {
   const filtro = Number.isInteger(ano) && ano >= 2000 ? ano : new Date().getFullYear()
   const resultado = await query<Linha>(
     `SELECT ano, mes, data_leitura::text, data_faturamento::text, origem, assunto, remetente,
-            recebido_em, arquivo_nome, colunas, linhas, importado_em, importado_por
+            recebido_em, arquivo_nome, colunas, linhas, importado_em, importado_por, observacao
      FROM faturamento_cativo_escalas
      WHERE ano = $1
      ORDER BY mes`,

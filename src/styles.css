@@ -11652,8 +11652,14 @@ input[type='file'] {
 }
 
 .prefaturamento-vazio,
-.prefaturamento-email {
+.prefaturamento-email,
+.prefaturamento-feriados {
   color: var(--text-soft, #9fb3c8);
+}
+
+.prefaturamento-feriados {
+  margin: 0;
+  line-height: 1.45;
 }
 
 @media (max-width: 900px) {

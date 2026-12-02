@@ -85,8 +85,12 @@ export async function tabelaPronta() {
       mensagem_id TEXT NOT NULL DEFAULT '',
       importado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       importado_por TEXT NOT NULL DEFAULT '',
+      observacao TEXT NOT NULL DEFAULT '',
       PRIMARY KEY (ano, mes)
     );
+
+    ALTER TABLE faturamento_cativo_escalas
+      ADD COLUMN IF NOT EXISTS observacao TEXT NOT NULL DEFAULT '';
 
     CREATE TABLE IF NOT EXISTS faturamento_cativo_email_vistos (
       mensagem_id TEXT PRIMARY KEY,
@@ -112,8 +116,8 @@ export async function gravarEscalas(
     await query(
       `INSERT INTO faturamento_cativo_escalas
         (ano, mes, data_leitura, data_faturamento, origem, assunto, remetente, recebido_em,
-         arquivo_nome, colunas, linhas, mensagem_id, importado_em, importado_por)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11::jsonb,$12,NOW(),$13)
+         arquivo_nome, colunas, linhas, mensagem_id, importado_em, importado_por, observacao)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11::jsonb,$12,NOW(),$13,$14)
        ON CONFLICT (ano, mes) DO UPDATE SET
          data_leitura = EXCLUDED.data_leitura,
          data_faturamento = EXCLUDED.data_faturamento,
@@ -126,7 +130,8 @@ export async function gravarEscalas(
          linhas = EXCLUDED.linhas,
          mensagem_id = EXCLUDED.mensagem_id,
          importado_em = NOW(),
-         importado_por = EXCLUDED.importado_por`,
+         importado_por = EXCLUDED.importado_por,
+         observacao = EXCLUDED.observacao`,
       [
         mes.ano,
         mes.mes,
@@ -141,6 +146,7 @@ export async function gravarEscalas(
         JSON.stringify(mes.linhas),
         origem.mensagemId ?? '',
         origem.importadoPor ?? '',
+        mes.observacao ?? '',
       ],
     )
   }

@@ -1256,6 +1256,7 @@ export type EscalaFaturamentoMes = {
   linhas: Record<string, string>[]
   importadoEm: string
   importadoPor: string
+  observacao?: string
 }
 
 export type EscalaEmailStatus = {
