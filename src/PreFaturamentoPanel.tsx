@@ -62,6 +62,14 @@ export function PreFaturamentoPanel() {
     void carregar(ano)
   }, [ano, carregar])
 
+  useEffect(() => {
+    if (carregando || meses.length === 0) return
+    if (meses.some((item) => item.mes === mesSelecionado)) return
+    const mesAtual = new Date().getMonth() + 1
+    const preferido = meses.find((item) => item.mes === mesAtual) ?? meses[meses.length - 1]
+    setMesSelecionado(preferido.mes)
+  }, [carregando, meses, mesSelecionado])
+
   const atual = useMemo(
     () => meses.find((item) => item.mes === mesSelecionado) ?? null,
     [meses, mesSelecionado],
@@ -190,31 +198,32 @@ export function PreFaturamentoPanel() {
         </button>
       </div>
 
-      <div className="prefaturamento-meses" role="tablist" aria-label="Meses da escala">
-        {MESES.map((nome, indice) => {
-          const numero = indice + 1
-          const tem = meses.some((item) => item.mes === numero)
-          return (
-            <button
-              key={nome}
-              type="button"
-              role="tab"
-              aria-selected={mesSelecionado === numero}
-              className={`prefaturamento-mes${mesSelecionado === numero ? ' is-selected' : ''}${tem ? ' has-data' : ''}`}
-              onClick={() => setMesSelecionado(numero)}
-            >
-              {nome.slice(0, 3)}
-            </button>
-          )
-        })}
-      </div>
+      {meses.length > 0 ? (
+        <div className="prefaturamento-meses" role="tablist" aria-label="Meses da escala">
+          {meses
+            .slice()
+            .sort((a, b) => a.mes - b.mes)
+            .map((item) => (
+              <button
+                key={item.mes}
+                type="button"
+                role="tab"
+                aria-selected={mesSelecionado === item.mes}
+                className={`prefaturamento-mes${mesSelecionado === item.mes ? ' is-selected' : ''} has-data`}
+                onClick={() => setMesSelecionado(item.mes)}
+              >
+                {MESES[item.mes - 1].slice(0, 3)}
+              </button>
+            ))}
+        </div>
+      ) : null}
 
       {carregando ? <p>Carregando a escala...</p> : null}
 
-      {!carregando && !atual ? (
+      {!carregando && meses.length === 0 ? (
         <p className="prefaturamento-vazio">
-          {MESES[mesSelecionado - 1]} de {ano} ainda não tem escala. Ela entra sozinha quando o
-          e-mail chegar, ou pelo botão Importar planilha.
+          {ano} ainda não tem escala. Ela entra sozinha quando o e-mail chegar, ou pelo botão
+          Importar planilha.
         </p>
       ) : null}
 

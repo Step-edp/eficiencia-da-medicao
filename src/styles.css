@@ -11601,14 +11601,15 @@ input[type='file'] {
 }
 
 .prefaturamento-meses {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 6px;
 }
 
 .prefaturamento-mes {
   font: inherit;
-  padding: 8px 0;
+  min-width: 72px;
+  padding: 8px 12px;
   border-radius: 10px;
   border: 1px solid rgba(24, 216, 240, 0.22);
   background: rgba(5, 26, 44, 0.74);
@@ -11689,8 +11690,3 @@ input[type='file'] {
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 900px) {
-  .prefaturamento-meses {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-}
