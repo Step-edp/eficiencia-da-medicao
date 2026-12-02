@@ -11678,15 +11678,7 @@ input[type='file'] {
   line-height: 1.25;
 }
 
-.prefaturamento-vazio,
-.prefaturamento-feriados {
+.prefaturamento-vazio {
   color: var(--text-soft, #9fb3c8);
-}
-
-.prefaturamento-feriados {
-  margin: 0;
-  line-height: 1.45;
-  white-space: normal;
-  overflow-wrap: anywhere;
 }
 

@@ -256,9 +256,6 @@ export function PreFaturamentoPanel() {
               </dd>
             </div>
           </dl>
-          {atual.observacao ? (
-            <p className="prefaturamento-feriados">Feriados: {atual.observacao}</p>
-          ) : null}
           {grupos.length > 1 ? (
             <div className="prefaturamento-grupos" role="tablist" aria-label="Grupos da escala">
               {grupos.map((grupo) => (
