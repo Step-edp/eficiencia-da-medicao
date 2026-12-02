@@ -17,20 +17,6 @@ const MESES = [
   'Dezembro',
 ]
 
-function formatarData(iso: string | null) {
-  if (!iso) return '—'
-  const [ano, mes, dia] = iso.slice(0, 10).split('-')
-  if (!ano || !mes || !dia) return iso
-  return `${dia}/${mes}/${ano}`
-}
-
-function formatarInstante(iso: string | null) {
-  if (!iso) return ''
-  const data = new Date(iso)
-  if (Number.isNaN(data.getTime())) return ''
-  return data.toLocaleString('pt-BR')
-}
-
 export function PreFaturamentoPanel() {
   const agora = new Date()
   const [ano, setAno] = useState(agora.getFullYear())
@@ -232,30 +218,6 @@ export function PreFaturamentoPanel() {
           <h3>
             {MESES[atual.mes - 1]} de {atual.ano}
           </h3>
-          <dl>
-            <div>
-              <dt>Leitura no Hemera</dt>
-              <dd>{formatarData(atual.dataLeitura)}</dd>
-            </div>
-            <div>
-              <dt>Faturamento</dt>
-              <dd>{formatarData(atual.dataFaturamento)}</dd>
-            </div>
-            <div>
-              <dt>Origem</dt>
-              <dd>
-                {atual.origem === 'email' ? 'E-mail' : 'Importação manual'}
-                {atual.arquivoNome ? ` · ${atual.arquivoNome}` : ''}
-              </dd>
-            </div>
-            <div>
-              <dt>Registrada em</dt>
-              <dd>
-                {formatarInstante(atual.importadoEm)}
-                {atual.importadoPor ? ` · ${atual.importadoPor}` : ''}
-              </dd>
-            </div>
-          </dl>
           {grupos.length > 1 ? (
             <div className="prefaturamento-grupos" role="tablist" aria-label="Grupos da escala">
               {grupos.map((grupo) => (

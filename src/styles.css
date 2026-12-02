@@ -11630,22 +11630,6 @@ input[type='file'] {
   max-width: 100%;
 }
 
-.prefaturamento-resumo dl {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: 12px;
-  margin: 12px 0;
-}
-
-.prefaturamento-resumo dt {
-  color: var(--text-soft, #9fb3c8);
-  font-size: 0.82rem;
-}
-
-.prefaturamento-resumo dd {
-  margin: 2px 0 0;
-}
-
 .prefaturamento-grupos {
   display: flex;
   flex-wrap: wrap;
