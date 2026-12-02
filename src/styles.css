@@ -11653,44 +11653,31 @@ input[type='file'] {
 
 .prefaturamento-tabela-wrap {
   max-width: 100%;
-  overflow-x: auto;
+  overflow: visible;
 }
 
 .prefaturamento-tabela {
-  width: max-content;
-  min-width: 100%;
+  width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
-  font-size: 0.88rem;
+  font-size: 0.78rem;
 }
 
 .prefaturamento-tabela th,
 .prefaturamento-tabela td {
-  padding: 8px 10px;
+  padding: 6px 4px;
   border-bottom: 1px solid rgba(24, 216, 240, 0.16);
   text-align: left;
   vertical-align: bottom;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .prefaturamento-tabela th {
-  white-space: normal;
-  min-width: 96px;
-  max-width: 148px;
   line-height: 1.25;
 }
 
-.prefaturamento-tabela td {
-  white-space: nowrap;
-}
-
-.prefaturamento-tabela th:first-child,
-.prefaturamento-tabela td:first-child {
-  position: sticky;
-  left: 0;
-  background: #0b2440;
-}
-
 .prefaturamento-vazio,
-.prefaturamento-email,
 .prefaturamento-feriados {
   color: var(--text-soft, #9fb3c8);
 }

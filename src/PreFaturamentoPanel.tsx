@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { api, ApiError, type EscalaFaturamentoMes, type EscalaEmailStatus } from './api'
+import { api, ApiError, type EscalaFaturamentoMes } from './api'
 import { LoginFeedback } from './LoginFeedback'
 
 const MESES = [
@@ -36,7 +36,6 @@ export function PreFaturamentoPanel() {
   const [ano, setAno] = useState(agora.getFullYear())
   const [mesSelecionado, setMesSelecionado] = useState(agora.getMonth() + 1)
   const [meses, setMeses] = useState<EscalaFaturamentoMes[]>([])
-  const [email, setEmail] = useState<EscalaEmailStatus | null>(null)
   const [carregando, setCarregando] = useState(true)
   const [importando, setImportando] = useState(false)
   const [consultando, setConsultando] = useState(false)
@@ -49,7 +48,6 @@ export function PreFaturamentoPanel() {
     try {
       const resposta = await api.listarEscalaFaturamento(anoPedido)
       setMeses(resposta.meses)
-      setEmail(resposta.email)
     } catch (erro) {
       setFeedback({
         type: 'error',
@@ -127,7 +125,6 @@ export function PreFaturamentoPanel() {
     setFeedback(null)
     try {
       const resposta = await api.consultarEmailEscala()
-      setEmail(resposta.status)
       await carregar(ano)
       setFeedback({
         type: resposta.status.ultimoErro ? 'error' : 'success',
@@ -293,16 +290,6 @@ export function PreFaturamentoPanel() {
           ) : null}
         </section>
       ) : null}
-
-      <p className="prefaturamento-email">
-        {email?.configurado
-          ? `A caixa ${email.caixa} é consultada automaticamente. ${
-              email.ultimaConsulta
-                ? `Última consulta: ${formatarInstante(email.ultimaConsulta)}.`
-                : 'A primeira consulta começa pouco depois de o servidor subir.'
-            }`
-          : 'A consulta automática ainda não tem caixa configurada. Enquanto isso, use Importar planilha.'}
-      </p>
     </div>
   )
 }
