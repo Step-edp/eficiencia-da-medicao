@@ -68,6 +68,25 @@ export function PreFaturamentoPanel() {
     () => meses.find((item) => item.mes === mesSelecionado) ?? null,
     [meses, mesSelecionado],
   )
+  const grupos = useMemo(() => {
+    if (!atual?.colunas.includes('Grupo')) return []
+    return [...new Set(atual.linhas.map((linha) => linha.Grupo).filter(Boolean))]
+  }, [atual])
+  const [grupoSelecionado, setGrupoSelecionado] = useState('')
+  const grupoAtivo = grupos.includes(grupoSelecionado) ? grupoSelecionado : (grupos[0] ?? '')
+
+  const linhasVisiveis = useMemo(() => {
+    if (!atual) return []
+    if (!grupos.length || !grupoAtivo) return atual.linhas
+    return atual.linhas.filter((linha) => linha.Grupo === grupoAtivo)
+  }, [atual, grupoAtivo, grupos.length])
+  const colunasVisiveis = useMemo(() => {
+    if (!atual) return []
+    return atual.colunas.filter((coluna) => {
+      if (coluna === 'Grupo') return false
+      return linhasVisiveis.some((linha) => (linha[coluna] || '').trim() !== '')
+    })
+  }, [atual, linhasVisiveis])
 
   async function importarArquivo(arquivo: File) {
     setImportando(true)
@@ -234,20 +253,36 @@ export function PreFaturamentoPanel() {
           {atual.observacao ? (
             <p className="prefaturamento-feriados">Feriados: {atual.observacao}</p>
           ) : null}
-          {atual.linhas.length > 0 ? (
+          {grupos.length > 1 ? (
+            <div className="prefaturamento-grupos" role="tablist" aria-label="Grupos da escala">
+              {grupos.map((grupo) => (
+                <button
+                  key={grupo}
+                  type="button"
+                  role="tab"
+                  aria-selected={grupoAtivo === grupo}
+                  className={`prefaturamento-mes${grupoAtivo === grupo ? ' is-selected' : ''}`}
+                  onClick={() => setGrupoSelecionado(grupo)}
+                >
+                  {grupo}
+                </button>
+              ))}
+            </div>
+          ) : null}
+          {linhasVisiveis.length > 0 ? (
             <div className="prefaturamento-tabela-wrap">
               <table className="prefaturamento-tabela">
                 <thead>
                   <tr>
-                    {atual.colunas.map((coluna) => (
+                    {colunasVisiveis.map((coluna) => (
                       <th key={coluna}>{coluna}</th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
-                  {atual.linhas.map((linha, indice) => (
-                    <tr key={`${atual.ano}-${atual.mes}-${indice}`}>
-                      {atual.colunas.map((coluna) => (
+                  {linhasVisiveis.map((linha, indice) => (
+                    <tr key={`${atual.ano}-${atual.mes}-${grupoAtivo}-${indice}`}>
+                      {colunasVisiveis.map((coluna) => (
                         <td key={coluna}>{linha[coluna] || '—'}</td>
                       ))}
                     </tr>

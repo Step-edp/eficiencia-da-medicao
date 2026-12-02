@@ -11557,10 +11557,17 @@ input[type='file'] {
   }
 }
 
+.area-screen-card:has(.prefaturamento) {
+  min-width: 0;
+  overflow: hidden;
+}
+
 .prefaturamento {
   display: flex;
   flex-direction: column;
   gap: 16px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .prefaturamento-acoes {
@@ -11617,9 +11624,14 @@ input[type='file'] {
   background: rgba(24, 216, 240, 0.18);
 }
 
+.prefaturamento-resumo {
+  min-width: 0;
+  max-width: 100%;
+}
+
 .prefaturamento-resumo dl {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
   gap: 12px;
   margin: 12px 0;
 }
@@ -11633,14 +11645,22 @@ input[type='file'] {
   margin: 2px 0 0;
 }
 
+.prefaturamento-grupos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .prefaturamento-tabela-wrap {
-  overflow: auto;
+  max-width: 100%;
+  overflow-x: auto;
 }
 
 .prefaturamento-tabela {
-  width: 100%;
+  width: max-content;
+  min-width: 100%;
   border-collapse: collapse;
-  font-size: 0.92rem;
+  font-size: 0.88rem;
 }
 
 .prefaturamento-tabela th,
@@ -11648,7 +11668,25 @@ input[type='file'] {
   padding: 8px 10px;
   border-bottom: 1px solid rgba(24, 216, 240, 0.16);
   text-align: left;
+  vertical-align: bottom;
+}
+
+.prefaturamento-tabela th {
+  white-space: normal;
+  min-width: 96px;
+  max-width: 148px;
+  line-height: 1.25;
+}
+
+.prefaturamento-tabela td {
   white-space: nowrap;
+}
+
+.prefaturamento-tabela th:first-child,
+.prefaturamento-tabela td:first-child {
+  position: sticky;
+  left: 0;
+  background: #0b2440;
 }
 
 .prefaturamento-vazio,
@@ -11660,6 +11698,8 @@ input[type='file'] {
 .prefaturamento-feriados {
   margin: 0;
   line-height: 1.45;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 @media (max-width: 900px) {
