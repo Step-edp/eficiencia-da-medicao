@@ -11630,6 +11630,19 @@ input[type='file'] {
   max-width: 100%;
 }
 
+.prefaturamento-hemera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.prefaturamento-hemera p {
+  flex: 1 1 280px;
+  margin: 0;
+}
+
 .prefaturamento-grupos {
   display: flex;
   flex-wrap: wrap;

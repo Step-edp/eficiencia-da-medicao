@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api, ApiError, type EscalaFaturamentoMes } from './api'
+import {
+  formatarDataHemera,
+  intervaloIntegralizacaoHemera,
+  limparPlanilhaHemera,
+} from './hemeraIntegralizacao'
 import { LoginFeedback } from './LoginFeedback'
 
 const MESES = [
@@ -17,6 +22,43 @@ const MESES = [
   'Dezembro',
 ]
 
+function HemeraIntegralizacao({
+  ano,
+  mes,
+  limpando,
+  onArquivo,
+}: {
+  ano: number
+  mes: number
+  limpando: boolean
+  onArquivo: (arquivo: File) => void
+}) {
+  const intervalo = intervaloIntegralizacaoHemera(ano, mes)
+  return (
+    <div className="prefaturamento-hemera">
+      <p>
+        No Hemera, em Integração &gt; Resumo por status de Registro, pesquise de{' '}
+        <strong>{formatarDataHemera(intervalo.inicio)}</strong> a{' '}
+        <strong>{formatarDataHemera(intervalo.fim)}</strong>. Exporte pelo número do Totalizador,
+        feche as abas do dia 29 e do lote 41, e envie o arquivo aqui.
+      </p>
+      <label className="secondary-button prefaturamento-importar">
+        {limpando ? 'Limpando...' : 'Limpar planilha do Hemera'}
+        <input
+          type="file"
+          accept=".xlsx,.xlsm,.xls"
+          disabled={limpando}
+          onChange={(event) => {
+            const arquivo = event.target.files?.[0]
+            event.target.value = ''
+            if (arquivo) onArquivo(arquivo)
+          }}
+        />
+      </label>
+    </div>
+  )
+}
+
 export function PreFaturamentoPanel() {
   const agora = new Date()
   const [ano, setAno] = useState(agora.getFullYear())
@@ -25,6 +67,7 @@ export function PreFaturamentoPanel() {
   const [carregando, setCarregando] = useState(true)
   const [importando, setImportando] = useState(false)
   const [consultando, setConsultando] = useState(false)
+  const [limpando, setLimpando] = useState(false)
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
     null,
   )
@@ -111,6 +154,38 @@ export function PreFaturamentoPanel() {
       })
     } finally {
       setImportando(false)
+    }
+  }
+
+  async function limparHemera(arquivo: File) {
+    setLimpando(true)
+    setFeedback(null)
+    try {
+      const buffer = await arquivo.arrayBuffer()
+      const blob = await limparPlanilhaHemera(buffer)
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      const competencia = atual
+        ? `${atual.ano}-${String(atual.mes).padStart(2, '0')}`
+        : 'hemera'
+      link.href = url
+      link.download = `integralizacao-hemera-${competencia}.xlsx`
+      link.rel = 'noopener'
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      window.setTimeout(() => URL.revokeObjectURL(url), 1500)
+      setFeedback({
+        type: 'success',
+        message: 'Planilha do Hemera pronta, sem a primeira linha e sem as abas do dia 29 e do lote 41.',
+      })
+    } catch (erro) {
+      setFeedback({
+        type: 'error',
+        message: erro instanceof Error ? erro.message : 'Não foi possível limpar a planilha do Hemera.',
+      })
+    } finally {
+      setLimpando(false)
     }
   }
 
@@ -218,6 +293,12 @@ export function PreFaturamentoPanel() {
           <h3>
             {MESES[atual.mes - 1]} de {atual.ano}
           </h3>
+          <HemeraIntegralizacao
+            ano={atual.ano}
+            mes={atual.mes}
+            limpando={limpando}
+            onArquivo={(arquivo) => void limparHemera(arquivo)}
+          />
           {grupos.length > 1 ? (
             <div className="prefaturamento-grupos" role="tablist" aria-label="Grupos da escala">
               {grupos.map((grupo) => (
