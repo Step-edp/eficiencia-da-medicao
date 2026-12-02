@@ -8119,7 +8119,7 @@ input[type='file'] {
 .produtividade-filters {
   display: grid;
   gap: 12px;
-  grid-template-columns: minmax(180px, 240px);
+  grid-template-columns: repeat(auto-fit, minmax(180px, 240px));
 }
 
 .produtividade-stats {

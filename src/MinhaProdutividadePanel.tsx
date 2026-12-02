@@ -268,11 +268,18 @@ export function MinhaProdutividadePanel({
   }, [sourceLaudos, myEnsaios, myAnalises, userId, userName, team])
 
   const [selectedMonth, setSelectedMonth] = useState('Todos')
+  const [selectedPerson, setSelectedPerson] = useState('Todos')
+
+  const personMatches = (id?: string | null, name?: string | null) =>
+    !team || selectedPerson === 'Todos' || personKey(id, name) === selectedPerson
 
   const filtered = useMemo(() => {
-    if (selectedMonth === 'Todos') return myLaudos
-    return myLaudos.filter((laudo) => monthKey(laudo.createdAt) === selectedMonth)
-  }, [myLaudos, selectedMonth])
+    const byPerson = myLaudos.filter((laudo) =>
+      personMatches(laudo.createdByUserId, laudo.createdByName),
+    )
+    if (selectedMonth === 'Todos') return byPerson
+    return byPerson.filter((laudo) => monthKey(laudo.createdAt) === selectedMonth)
+  }, [myLaudos, selectedMonth, selectedPerson, team])
 
   const dailyPoints = useMemo(() => {
     const inPeriod = (iso: string | null | undefined) => {
@@ -290,18 +297,37 @@ export function MinhaProdutividadePanel({
     }
     for (const laudo of sourceLaudos) {
       if (laudo.revokedAt) continue
-      if (includePerson(laudo.createdByUserId, laudo.createdByName) && inPeriod(laudo.createdAt)) {
+      if (
+        includePerson(laudo.createdByUserId, laudo.createdByName) &&
+        personMatches(laudo.createdByUserId, laudo.createdByName) &&
+        inPeriod(laudo.createdAt)
+      ) {
         bump(laudo.createdAt, 'medidores')
       }
-      if (includePerson(laudo.approvedByUserId, null) && laudo.approvedAt && inPeriod(laudo.approvedAt)) {
+      if (
+        includePerson(laudo.approvedByUserId, null) &&
+        personMatches(laudo.approvedByUserId, null) &&
+        laudo.approvedAt &&
+        inPeriod(laudo.approvedAt)
+      ) {
         bump(laudo.approvedAt, 'aprovacoes')
       }
     }
     for (const ensaio of myEnsaios) {
-      if (inPeriod(ensaio.createdAt)) bump(ensaio.createdAt, 'analisadores')
+      if (
+        inPeriod(ensaio.createdAt) &&
+        personMatches(ensaio.createdByUserId, ensaio.createdByName)
+      ) {
+        bump(ensaio.createdAt, 'analisadores')
+      }
     }
     for (const analise of myAnalises) {
-      if (inPeriod(analise.completedAt)) bump(analise.completedAt, 'documentais')
+      if (
+        inPeriod(analise.completedAt) &&
+        personMatches(analise.completedByUserId, analise.completedByName)
+      ) {
+        bump(analise.completedAt, 'documentais')
+      }
     }
     const months =
       selectedMonth === 'Todos'
@@ -317,7 +343,7 @@ export function MinhaProdutividadePanel({
         }
       }),
     )
-  }, [sourceLaudos, myEnsaios, myAnalises, selectedMonth, userId, userName, team])
+  }, [sourceLaudos, myEnsaios, myAnalises, selectedMonth, selectedPerson, userId, userName, team])
 
   const stats = useMemo(() => {
     const total = filtered.length
@@ -397,6 +423,21 @@ export function MinhaProdutividadePanel({
       })
   }, [team, selectedMonth, sourceLaudos, ensaios, analises])
 
+  const collaboratorOptions = useMemo(
+    () => [...teamRows].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
+    [teamRows],
+  )
+
+  useEffect(() => {
+    if (selectedPerson === 'Todos') return
+    if (!teamRows.some((row) => row.key === selectedPerson)) setSelectedPerson('Todos')
+  }, [teamRows, selectedPerson])
+
+  const visibleTeamRows =
+    selectedPerson === 'Todos'
+      ? teamRows
+      : teamRows.filter((row) => row.key === selectedPerson)
+
   return (
     <div className="produtividade-panel">
       <p className="produtividade-intro">
@@ -428,6 +469,22 @@ export function MinhaProdutividadePanel({
             ))}
           </select>
         </label>
+        {team ? (
+          <label>
+            Colaborador
+            <select
+              value={selectedPerson}
+              onChange={(event) => setSelectedPerson(event.target.value)}
+            >
+              <option value="Todos">Todos</option>
+              {collaboratorOptions.map((row) => (
+                <option key={row.key} value={row.key}>
+                  {row.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
       </div>
 
       <div className="produtividade-stats" aria-label="Indicadores de produtividade">
@@ -480,7 +537,7 @@ export function MinhaProdutividadePanel({
           <h4>Por pessoa</h4>
           {loading ? (
             <p className="lab-bi-empty">Carregando...</p>
-          ) : teamRows.length ? (
+          ) : visibleTeamRows.length ? (
             <div className="entrada-table-wrap">
               <table className="data-table">
                 <thead>
@@ -493,7 +550,7 @@ export function MinhaProdutividadePanel({
                   </tr>
                 </thead>
                 <tbody>
-                  {teamRows.map((row) => (
+                  {visibleTeamRows.map((row) => (
                     <tr key={row.key}>
                       <td>{row.name}</td>
                       <td>{row.ratms}</td>
