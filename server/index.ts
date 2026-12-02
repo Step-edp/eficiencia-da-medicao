@@ -404,6 +404,7 @@ async function start() {
   )
 
   app.get('/api/ratm-laudos', ...wrap(ratmLaudoRoutes.list))
+  app.get('/api/ratm-laudos/excel', ...wrap(ratmLaudoRoutes.excel))
   app.get('/api/ratm-laudos/:id', requireAuth, getRatmLaudo)
   app.post(
     '/api/ratm-laudos',

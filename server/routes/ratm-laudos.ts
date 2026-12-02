@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express'
+import ExcelJS from 'exceljs'
 import { pool, query } from '../db.js'
 import { requireAuth } from '../auth.js'
 import { buildRatmPdfFileName, formatRatmLaudoNumber, generateRatmLaudoPdf } from '../ratm-laudo-pdf.js'
@@ -318,6 +319,179 @@ export async function listRatmLaudos(req: Request, res: Response) {
   }
 
   res.json({ laudos: result.rows.map(mapRatmLaudo) })
+}
+
+function sheetText(value: unknown) {
+  if (typeof value === 'string') return value.trim()
+  if (typeof value === 'number' && Number.isFinite(value)) return String(value)
+  return ''
+}
+
+function formText(form: Record<string, unknown>, key: string) {
+  return sheetText(form[key])
+}
+
+function personLabel(name: unknown, registration: unknown) {
+  const person = sheetText(name)
+  const id = sheetText(registration)
+  if (person && id) return `${person} (${id})`
+  return person || id
+}
+
+function formatSheetDate(value: Date | string | null | undefined) {
+  if (!value) return ''
+  const date = value instanceof Date ? value : new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  return new Intl.DateTimeFormat('pt-BR', {
+    timeZone: 'America/Sao_Paulo',
+    dateStyle: 'short',
+    timeStyle: 'medium',
+  }).format(date)
+}
+
+const APPROVED_LAUDO_SQL = `SELECT r.id, r.ratm_number, r.meter, r.client, r.created_at, r.status,
+            r.form_data, r.revoked_at, r.approved_at,
+            u.name AS created_by_name,
+            u.registration AS created_by_registration,
+            aprovador.name AS approved_by_name,
+            aprovador.registration AS approved_by_registration,
+            ms.installation,
+            ms.toi,
+            ms.note
+     FROM ratm_laudos r
+     LEFT JOIN users u ON u.id = r.created_by_user_id
+     LEFT JOIN users aprovador ON aprovador.id = r.approved_by_user_id
+     LEFT JOIN LATERAL (
+       SELECT installation, toi, note
+       FROM meter_schedules
+       WHERE ${normalizedMeterSql('meter')} = ${normalizedMeterSql('r.meter')}
+       ORDER BY created_at DESC
+       LIMIT 1
+     ) ms ON true
+     WHERE r.status = 'Aprovado' AND r.revoked_at IS NULL
+     ORDER BY r.created_at DESC`
+
+const APPROVED_LAUDO_SQL_FALLBACK = `SELECT r.id, r.ratm_number, r.meter, r.client, r.created_at, r.status,
+            r.form_data, r.revoked_at, r.approved_at,
+            u.name AS created_by_name,
+            u.registration AS created_by_registration,
+            aprovador.name AS approved_by_name,
+            aprovador.registration AS approved_by_registration
+     FROM ratm_laudos r
+     LEFT JOIN users u ON u.id = r.created_by_user_id
+     LEFT JOIN users aprovador ON aprovador.id = r.approved_by_user_id
+     WHERE r.status = 'Aprovado' AND r.revoked_at IS NULL
+     ORDER BY r.created_at DESC`
+
+function approvedLaudoRow(row: RatmLaudoRow) {
+  const form = row.form_data ?? {}
+  const first = (...values: unknown[]) => values.map(sheetText).find(Boolean) ?? ''
+  return {
+    Laudo: formatRatmLaudoNumber(row.ratm_number, isoTimestamp(row.created_at)),
+    Medidor: row.meter,
+    Cliente: first(form.client, row.client),
+    Instalação: first(form.installation, row.installation),
+    TOI: first(form.toi, row.toi),
+    Nota: first(form.note, row.note),
+    CSD: formText(form, 'csd'),
+    Modelo: formText(form, 'meterModelName'),
+    Fabricante: formText(form, 'meterModelManufacturer'),
+    Tipo: formText(form, 'meterModelMeterType'),
+    Tensão: formText(form, 'meterModelVoltage'),
+    Corrente: formText(form, 'meterModelCurrent'),
+    'Fios / elementos': formText(form, 'meterModelWiresElements'),
+    'Classe de exatidão': formText(form, 'meterModelAccuracyClass'),
+    Constante: formText(form, 'meterModelConstant'),
+    'Data do ensaio': formText(form, 'scheduleLabel') || formText(form, 'scheduleDate'),
+    'Ensaio realizado por': personLabel(row.created_by_name, row.created_by_registration),
+    'Colaborador 1': personLabel(form.fieldCollaborator1Name, form.fieldCollaborator1Registration),
+    'Colaborador 2': personLabel(form.fieldCollaborator2Name, form.fieldCollaborator2Registration),
+    'Cliente acompanhou': formText(form, 'clientAccompanied'),
+    'Pedido de análise': formText(form, 'analysisRequest'),
+    'Teste visual': formText(form, 'visualTest'),
+    Dielétrico: formText(form, 'dielectric'),
+    'Lacre do invólucro': formText(form, 'enclosureSeal'),
+    'Lacre confere com TOI': formText(form, 'sealMatchesToi'),
+    'Lacre 1': formText(form, 'seal1'),
+    'Status lacre 1': formText(form, 'seal1Status'),
+    'Lacre 2': formText(form, 'seal2'),
+    'Status lacre 2': formText(form, 'seal2Status'),
+    Leitura: formText(form, 'meterReading'),
+    'Banco de ensaio': formText(form, 'testBench'),
+    'Carga nominal ativa': formText(form, 'cn'),
+    'Carga indutiva ativa': formText(form, 'ci'),
+    'Carga pequena ativa': formText(form, 'cp'),
+    'Carga nominal reativa indutiva': formText(form, 'cnRi'),
+    'Carga nominal reativa capacitiva': formText(form, 'cnRc'),
+    Marcha: formText(form, 'march'),
+    Registrador: formText(form, 'recorder'),
+    'Fase interrompida': formText(form, 'interruptedPhase') || formText(form, 'interruptedPhaseOption'),
+    'Medidor quebrado': formText(form, 'brokenMeter'),
+    'Display apagado': formText(form, 'displayOff'),
+    'Acesso ao interior': formText(form, 'meterInteriorAccess'),
+    'Bobina danificada': formText(form, 'damagedCoil'),
+    'Visualmente em ordem': formText(form, 'apparentlyInOrder'),
+    'Reprovado dielétrico': formText(form, 'dielectricFailed'),
+    'Corpo estranho': formText(form, 'foreignBodyInMeter'),
+    Irregularidade: formText(form, 'irregularityCode'),
+    'Observações da irregularidade': formText(form, 'irregularityNotes'),
+    'Observações de laboratório': formText(form, 'laboratoryNotes'),
+    'Gerado em': formatSheetDate(row.created_at),
+    'Aprovado em': formatSheetDate(row.approved_at),
+    'Aprovado por': personLabel(row.approved_by_name, row.approved_by_registration),
+  }
+}
+
+export async function downloadApprovedRatmLaudosExcel(_req: Request, res: Response) {
+  let result
+  try {
+    result = await query<RatmLaudoRow>(APPROVED_LAUDO_SQL)
+  } catch (error) {
+    console.error('Falha ao exportar laudos aprovados com o agendamento.', error)
+    result = await query<RatmLaudoRow>(APPROVED_LAUDO_SQL_FALLBACK)
+  }
+
+  const rows = result.rows.map(approvedLaudoRow)
+  const workbook = new ExcelJS.Workbook()
+  const sheet = workbook.addWorksheet('Relatórios aprovados')
+  const headers = Object.keys(rows[0] ?? approvedLaudoRow({
+    id: '',
+    ratm_number: 0,
+    meter: '',
+    client: '',
+    created_at: new Date(0),
+    status: 'Aprovado',
+    form_data: {},
+  }))
+  sheet.columns = headers.map((header) => ({
+    header,
+    key: header,
+    width: Math.min(42, Math.max(header.length + 2, 16)),
+  }))
+  for (const row of rows) sheet.addRow(row)
+  sheet.getRow(1).font = { bold: true }
+  sheet.autoFilter = {
+    from: { row: 1, column: 1 },
+    to: { row: Math.max(rows.length + 1, 1), column: headers.length },
+  }
+  sheet.views = [{ state: 'frozen', ySplit: 1 }]
+
+  const buffer = await workbook.xlsx.writeBuffer()
+  const stamp = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Sao_Paulo',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date())
+  res.setHeader(
+    'Content-Type',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  )
+  res.setHeader(
+    'Content-Disposition',
+    `attachment; filename="relatorios-aprovados-${stamp}.xlsx"`,
+  )
+  res.send(Buffer.from(buffer))
 }
 
 export async function getRatmLaudo(req: Request, res: Response) {
@@ -1009,6 +1183,7 @@ export async function deleteRatmAssayDraft(req: Request, res: Response) {
 
 export const ratmLaudoRoutes = {
   list: [requireAuth, listRatmLaudos],
+  excel: [requireAuth, downloadApprovedRatmLaudosExcel],
   create: [requireAuth, createRatmLaudos],
   update: [requireAuth, updateRatmLaudo],
   approve: [requireAuth, approveRatmLaudo],

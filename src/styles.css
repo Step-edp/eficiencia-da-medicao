@@ -4871,6 +4871,11 @@ button {
   gap: 12px;
 }
 
+.approval-toolbar {
+  display: flex;
+  justify-content: flex-end;
+}
+
 .approval-section {
   display: grid;
   gap: 12px;

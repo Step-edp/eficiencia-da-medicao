@@ -1932,6 +1932,28 @@ export const api = {
       method: 'PUT',
       body: JSON.stringify({ meter, formData }),
     }),
+  downloadApprovedRatmLaudosExcel: async () => {
+    const response = await fetch('/api/ratm-laudos/excel', { credentials: 'include' })
+    if (!response.ok) {
+      const payload = (await response.json().catch(() => ({}))) as { error?: string }
+      throw new ApiError(
+        response.status,
+        payload.error ?? 'Não foi possível baixar a planilha dos relatórios aprovados.',
+      )
+    }
+    const blob = await response.blob()
+    const disposition = response.headers.get('Content-Disposition')
+    const match = disposition?.match(/filename="([^"]+)"/)
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = match?.[1] ?? 'relatorios-aprovados.xlsx'
+    link.rel = 'noopener'
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1500)
+  },
   listRatmLaudos: (meter?: string, options?: { includeForm?: boolean }) => {
     const search = new URLSearchParams()
     if (meter?.trim()) search.set('meter', meter.trim())

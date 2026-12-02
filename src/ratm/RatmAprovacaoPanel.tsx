@@ -38,6 +38,7 @@ export function RatmAprovacaoPanel({
   const [search, setSearch] = useState('')
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [approvingId, setApprovingId] = useState<string | null>(null)
+  const [downloadingSheet, setDownloadingSheet] = useState(false)
   const [deleteError, setDeleteError] = useState('')
   const [successMessage, setSuccessMessage] = useState('')
   const [tab, setTab] = useState<'pending' | 'approved'>('pending')
@@ -83,6 +84,20 @@ export function RatmAprovacaoPanel({
       setDeleteError(error instanceof ApiError ? error.message : 'Não foi possível aprovar o laudo.')
     } finally {
       setApprovingId(null)
+    }
+  }
+
+  const downloadApprovedSheet = async () => {
+    setDownloadingSheet(true)
+    setDeleteError('')
+    try {
+      await api.downloadApprovedRatmLaudosExcel()
+    } catch (error) {
+      setDeleteError(
+        error instanceof ApiError ? error.message : 'Não foi possível baixar a planilha.',
+      )
+    } finally {
+      setDownloadingSheet(false)
     }
   }
 
@@ -257,6 +272,16 @@ export function RatmAprovacaoPanel({
       </section>
       ) : (
       <section className="approval-section">
+        <div className="approval-toolbar">
+          <button
+            className="secondary-button"
+            type="button"
+            disabled={downloadingSheet || loading || approvedLaudos.length === 0}
+            onClick={() => void downloadApprovedSheet()}
+          >
+            {downloadingSheet ? 'Baixando...' : 'Baixar planilha'}
+          </button>
+        </div>
         <div className="approval-list" aria-label="Relatórios RATM aprovados">
           {loading && approvedLaudos.length === 0 ? (
             <p className="generated-password-empty">Carregando laudos...</p>
