@@ -7,13 +7,11 @@ alwaysApply: true
 
 Este projeto publica automaticamente no Railway quando há push na branch `main`.
 
-Após concluir alterações de código neste repositório:
+Depois de alterar código neste repositório, a entrega só termina com o site atualizado em https://eficiencia-da-medicao-production.up.railway.app.
 
 1. Faça **commit** com mensagem clara em português ou inglês (1–2 frases focadas no porquê).
-2. Faça **push** para `origin main` sem pedir confirmação extra.
-3. Não inclua `.env`, credenciais ou segredos no commit.
-4. Se o push falhar, corrija e tente novamente; informe o usuário apenas se houver bloqueio.
+2. Faça **push** para `origin main` sem pedir confirmação extra. O Railway publica a partir desse push.
+3. Não inclua `.env`, credenciais, PDFs de teste, scripts de depuração ou segredos no commit.
+4. Não diga que a alteração já está no site antes do push concluir. Se o push falhar, corrija e tente de novo; avise o usuário só se houver bloqueio.
 
-Não é necessário perguntar se o usuário quer publicar — considere isso parte do fluxo padrão de entrega.
-
-Sempre que o usuário pedir alterações ou confirmar uma entrega, execute commit + push automaticamente ao finalizar, sem aguardar confirmação explícita.
+Não pergunte se deve publicar. Sempre que houver alteração pronta, execute commit + push ao finalizar.

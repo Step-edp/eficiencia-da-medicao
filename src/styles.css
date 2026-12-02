@@ -10095,6 +10095,53 @@ input[type='file'] {
   max-height: 230px;
 }
 
+.tempo-bar {
+  display: flex;
+  height: 28px;
+  margin-top: 16px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.tempo-bar span {
+  display: block;
+  height: 100%;
+}
+
+.tempo-share {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tempo-share li {
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr) auto auto;
+  gap: 10px;
+  align-items: center;
+  color: var(--text-main);
+}
+
+.tempo-share i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+
+.tempo-share strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.tempo-share em {
+  min-width: 72px;
+  color: var(--text-soft);
+  font-style: normal;
+  text-align: right;
+}
+
 .deviation-person-filter {
   display: grid;
   gap: 8px;
@@ -11502,5 +11549,110 @@ input[type='file'] {
 
   .cisc-donut {
     justify-self: center;
+  }
+}
+
+.prefaturamento {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.prefaturamento-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: end;
+}
+
+.prefaturamento-ano {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.92rem;
+}
+
+.prefaturamento-ano input {
+  width: 110px;
+}
+
+.prefaturamento-importar {
+  position: relative;
+  cursor: pointer;
+}
+
+.prefaturamento-importar input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.prefaturamento-meses {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.prefaturamento-mes {
+  font: inherit;
+  padding: 8px 0;
+  border-radius: 10px;
+  border: 1px solid rgba(24, 216, 240, 0.22);
+  background: rgba(5, 26, 44, 0.74);
+  color: var(--text-main);
+  cursor: pointer;
+}
+
+.prefaturamento-mes.has-data {
+  border-color: rgba(91, 240, 0, 0.55);
+}
+
+.prefaturamento-mes.is-selected {
+  background: rgba(24, 216, 240, 0.18);
+}
+
+.prefaturamento-resumo dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  margin: 12px 0;
+}
+
+.prefaturamento-resumo dt {
+  color: var(--text-soft, #9fb3c8);
+  font-size: 0.82rem;
+}
+
+.prefaturamento-resumo dd {
+  margin: 2px 0 0;
+}
+
+.prefaturamento-tabela-wrap {
+  overflow: auto;
+}
+
+.prefaturamento-tabela {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+
+.prefaturamento-tabela th,
+.prefaturamento-tabela td {
+  padding: 8px 10px;
+  border-bottom: 1px solid rgba(24, 216, 240, 0.16);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.prefaturamento-vazio,
+.prefaturamento-email {
+  color: var(--text-soft, #9fb3c8);
+}
+
+@media (max-width: 900px) {
+  .prefaturamento-meses {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 }

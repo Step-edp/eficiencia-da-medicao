@@ -66,6 +66,7 @@ import { MinhaProdutividadePanel } from './MinhaProdutividadePanel'
 import { InventarioPanel } from './InventarioPanel'
 import { ConsolidacaoCargaPanel } from './ConsolidacaoCargaPanel'
 import { ExecutadasPanel } from './memoryMass/ExecutadasPanel'
+import { PreFaturamentoPanel } from './PreFaturamentoPanel'
 import { NotasPanel } from './memoryMass/NotasPanel'
 import { GalleryPanel } from './GalleryPanel'
 import { SupportRequestModal } from './SupportRequestModal'
@@ -1194,6 +1195,7 @@ function ItemIcon({ title }: { title: string }) {
     Tratamento: 'flask',
     Campo: 'truck',
     'Faturamento de clientes cativos': 'chart',
+    'Pré-faturamento': 'calendar',
     'Faturamento de consumo próprio': 'chart',
     'Memória de massa': 'database',
     Notas: 'inbox',
@@ -2192,6 +2194,9 @@ function HomePanel({
     () => savedNav?.selectedPasswordAction ?? null,
   )
   const [selectedFaturamentoLivresAction, setSelectedFaturamentoLivresAction] = useState<
+    string | null
+  >(null)
+  const [selectedFaturamentoCativosAction, setSelectedFaturamentoCativosAction] = useState<
     string | null
   >(null)
   const [selectedConsolidacaoCargaStep, setSelectedConsolidacaoCargaStep] = useState(
@@ -5151,6 +5156,30 @@ function HomePanel({
 
     if (selectedArea.title === 'Medição' && selectedMeasurementSection) {
       if (
+        selectedMeasurementSection === 'Faturamento de clientes cativos' &&
+        selectedFaturamentoCativosAction === 'prefaturamento'
+      ) {
+        return (
+          <main className="shell">
+            <section className="home-card area-screen-card">
+              <TopActionBar
+                onBack={() => setSelectedFaturamentoCativosAction(null)}
+                onHome={() => {
+                  setSelectedFaturamentoCativosAction(null)
+                  setSelectedMeasurementSection(null)
+                  setSelectedArea(null)
+                }}
+                onLogout={onLogout}
+              />
+              <p className="section-tag">Faturamento de clientes cativos</p>
+              <h2>Pré-faturamento</h2>
+              <PreFaturamentoPanel />
+            </section>
+          </main>
+        )
+      }
+
+      if (
         selectedMeasurementSection === 'Faturamento de clientes livres' &&
         selectedFaturamentoLivresAction === 'consolidacao'
       ) {
@@ -5934,11 +5963,13 @@ function HomePanel({
               onBack={() => {
                 setSelectedPasswordAction(null)
                 setSelectedFaturamentoLivresAction(null)
+                setSelectedFaturamentoCativosAction(null)
                 setSelectedMeasurementSection(null)
               }}
               onHome={() => {
                 setSelectedPasswordAction(null)
                 setSelectedFaturamentoLivresAction(null)
+                setSelectedFaturamentoCativosAction(null)
                 setSelectedMeasurementSection(null)
                 setSelectedArea(null)
               }}
@@ -5964,7 +5995,9 @@ function HomePanel({
                   ? `Etapa ${selectedMemoryMassStep} da subárea Memória de massa.`
                   : selectedMeasurementSection === 'Padronizar documentos'
                     ? 'Crie modelos de documento com o layout padrão da área, preencha as informações e gere o documento pronto para imprimir ou salvar em PDF.'
-                    : `Página dedicada da subárea ${measurementSectionTitle(selectedMeasurementSection)}. Aqui você poderá concentrar funcionalidades, filtros e relatórios específicos.`}
+                    : selectedMeasurementSection === 'Faturamento de clientes cativos'
+                      ? 'O pré-faturamento começa pela Escala de Faturamento, com as datas em que o Hemera captura as leituras.'
+                      : `Página dedicada da subárea ${measurementSectionTitle(selectedMeasurementSection)}. Aqui você poderá concentrar funcionalidades, filtros e relatórios específicos.`}
               </p>
             )}
             {selectedMeasurementSection === 'Memória de massa' ? (
@@ -5986,6 +6019,23 @@ function HomePanel({
             ) : null}
             {selectedMeasurementSection === 'Padronizar documentos' ? (
               <PadronizarDocumentosPanel userName={currentUser.name} />
+            ) : null}
+            {selectedMeasurementSection === 'Faturamento de clientes cativos' ? (
+              <div
+                className="measurement-sections"
+                aria-label="Opções de Faturamento de clientes cativos"
+              >
+                <button
+                  className="measurement-item"
+                  type="button"
+                  onClick={() => setSelectedFaturamentoCativosAction('prefaturamento')}
+                >
+                  <span className="item-with-icon">
+                    <ItemIcon title="Pré-faturamento" />
+                    <span>Pré-faturamento</span>
+                  </span>
+                </button>
+              </div>
             ) : null}
             {selectedMeasurementSection === 'Faturamento de clientes livres' ? (
               <div

@@ -19,6 +19,8 @@ export type RatmLaudo = {
   revokedAt?: string | null
   approvedAt?: string | null
   approvedByUserId?: string | null
+  approvedByName?: string
+  approvedByRegistration?: string
 }
 
 export function mapRatmLaudoFromApi(record: {
@@ -38,6 +40,8 @@ export function mapRatmLaudoFromApi(record: {
   revokedAt?: string | null
   approvedAt?: string | null
   approvedByUserId?: string | null
+  approvedByName?: string
+  approvedByRegistration?: string
 }): RatmLaudo {
   return {
     id: record.id,
@@ -56,6 +60,8 @@ export function mapRatmLaudoFromApi(record: {
     revokedAt: record.revokedAt ?? null,
     approvedAt: record.approvedAt ?? null,
     approvedByUserId: record.approvedByUserId ?? null,
+    approvedByName: record.approvedByName || '',
+    approvedByRegistration: record.approvedByRegistration || '',
   }
 }
 

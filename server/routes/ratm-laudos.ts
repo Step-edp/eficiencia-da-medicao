@@ -30,6 +30,8 @@ type RatmLaudoRow = {
   revoked_at?: Date | null
   approved_at?: Date | null
   approved_by_user_id?: string | null
+  approved_by_name?: string | null
+  approved_by_registration?: string | null
 }
 
 function isoTimestamp(value: Date | string | null | undefined) {
@@ -58,6 +60,8 @@ function mapRatmLaudo(row: RatmLaudoRow) {
     revokedAt: row.revoked_at ? isoTimestamp(row.revoked_at) : null,
     approvedAt: row.approved_at ? isoTimestamp(row.approved_at) : null,
     approvedByUserId: row.approved_by_user_id ?? null,
+    approvedByName: row.approved_by_name || '',
+    approvedByRegistration: row.approved_by_registration || '',
   }
 }
 
@@ -274,11 +278,14 @@ export async function listRatmLaudos(req: Request, res: Response) {
             ${formSelect} AS form_data,
             u.name AS created_by_name,
             u.registration AS created_by_registration,
+            aprovador.name AS approved_by_name,
+            aprovador.registration AS approved_by_registration,
             ms.installation,
             ms.toi,
             ms.note
      FROM ratm_laudos r
      LEFT JOIN users u ON u.id = r.created_by_user_id
+     LEFT JOIN users aprovador ON aprovador.id = r.approved_by_user_id
      LEFT JOIN LATERAL (
        SELECT installation, toi, note
        FROM meter_schedules
@@ -298,9 +305,12 @@ export async function listRatmLaudos(req: Request, res: Response) {
               r.created_by_user_id, r.revoked_at, r.approved_at, r.approved_by_user_id,
               ${formSelect} AS form_data,
               u.name AS created_by_name,
-              u.registration AS created_by_registration
+              u.registration AS created_by_registration,
+              aprovador.name AS approved_by_name,
+              aprovador.registration AS approved_by_registration
        FROM ratm_laudos r
        LEFT JOIN users u ON u.id = r.created_by_user_id
+       LEFT JOIN users aprovador ON aprovador.id = r.approved_by_user_id
        ${meterFilter}
        ORDER BY r.created_at DESC`,
       params,
@@ -317,11 +327,14 @@ export async function getRatmLaudo(req: Request, res: Response) {
             r.created_by_user_id, r.revoked_at, r.approved_at, r.approved_by_user_id,
             u.name AS created_by_name,
             u.registration AS created_by_registration,
+            aprovador.name AS approved_by_name,
+            aprovador.registration AS approved_by_registration,
             ms.installation,
             ms.toi,
             ms.note
      FROM ratm_laudos r
      LEFT JOIN users u ON u.id = r.created_by_user_id
+     LEFT JOIN users aprovador ON aprovador.id = r.approved_by_user_id
      LEFT JOIN LATERAL (
        SELECT installation, toi, note
        FROM meter_schedules

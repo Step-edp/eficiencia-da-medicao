@@ -417,6 +417,8 @@ export type RatmLaudoRecord = {
   revokedAt?: string | null
   approvedAt?: string | null
   approvedByUserId?: string | null
+  approvedByName?: string
+  approvedByRegistration?: string
 }
 
 export type CsdRecord = {
@@ -1238,6 +1240,31 @@ async function request<T>(
   } finally {
     window.clearTimeout(timeoutId)
   }
+}
+
+export type EscalaFaturamentoMes = {
+  ano: number
+  mes: number
+  dataLeitura: string | null
+  dataFaturamento: string | null
+  origem: string
+  assunto: string
+  remetente: string
+  recebidoEm: string | null
+  arquivoNome: string
+  colunas: string[]
+  linhas: Record<string, string>[]
+  importadoEm: string
+  importadoPor: string
+}
+
+export type EscalaEmailStatus = {
+  configurado: boolean
+  provedor: 'microsoft' | 'imap' | null
+  caixa: string | null
+  ultimaConsulta: string | null
+  ultimoErro: string | null
+  ultimaMensagem: string | null
 }
 
 export const api = {
@@ -2807,6 +2834,21 @@ export const api = {
     request<{ ok: true; withdrawalStatus: GcWithdrawalStatus }>(
       `/api/grandes-clientes/destinacoes/${encodeURIComponent(id)}/liberar`,
       { method: 'POST', body: JSON.stringify({}) },
+    ),
+  listarEscalaFaturamento: (ano: number) =>
+    request<{ ano: number; meses: EscalaFaturamentoMes[]; email: EscalaEmailStatus }>(
+      `/api/faturamento-cativos/escala?ano=${ano}`,
+    ),
+  importarEscalaFaturamento: (payload: { fileName: string; fileBase64: string }) =>
+    request<{ meses: number; anos: number[] }>('/api/faturamento-cativos/escala/importar', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+      timeoutMs: 120_000,
+    }),
+  consultarEmailEscala: () =>
+    request<{ importados: number; status: EscalaEmailStatus }>(
+      '/api/faturamento-cativos/escala/consultar-email',
+      { method: 'POST', body: JSON.stringify({}), timeoutMs: 120_000 },
     ),
 }
 

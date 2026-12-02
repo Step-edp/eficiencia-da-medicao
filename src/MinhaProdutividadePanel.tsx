@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { api, type EnsaioSessaoRecord, type InspectionAnalysisActivity } from './api'
+import { api, type AppUser, type EnsaioSessaoRecord, type InspectionAnalysisActivity } from './api'
+import { isLabMedicaoOperator } from './profilesAccess'
 import { mapRatmLaudoFromApi, type RatmLaudo } from './ratm/laudos'
 
 type MinhaProdutividadePanelProps = {
@@ -38,6 +39,101 @@ const ACTIVITY_SERIES = [
   { key: 'documentais' as const, label: 'Análise documental', color: DOCUMENTAL_COLOR },
   { key: 'aprovacoes' as const, label: 'Aprovações', color: APROVACAO_COLOR },
 ]
+
+const LIVRE_COLOR = '#8aa0b4'
+const JORNADA_INICIO = 8 * 60
+const ALMOCO_INICIO = 12 * 60
+const ALMOCO_FIM = 13 * 60
+const JORNADA_FIM = 17 * 60
+
+type TempoAtividade = 'medidores' | 'analisadores' | 'documentais' | 'aprovacoes'
+
+const TEMPO_SERIES: Array<{ key: TempoAtividade | 'livre'; label: string; color: string }> = [
+  ...ACTIVITY_SERIES,
+  { key: 'livre', label: 'Sem registro', color: LIVRE_COLOR },
+]
+
+function minutosNaJornada(de: number, ate: number) {
+  if (ate <= de) return 0
+  const blocos: Array<[number, number]> = [
+    [JORNADA_INICIO, ALMOCO_INICIO],
+    [ALMOCO_FIM, JORNADA_FIM],
+  ]
+  return blocos.reduce((total, [inicio, fim]) => {
+    const a = Math.max(de, inicio)
+    const b = Math.min(ate, fim)
+    return total + (b > a ? b - a : 0)
+  }, 0)
+}
+
+function minutoDoDia(iso: string) {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return null
+  return date.getHours() * 60 + date.getMinutes()
+}
+
+function diaUtil(key: string) {
+  const [year, month, day] = key.split('-').map(Number)
+  const weekday = new Date(year, month - 1, day).getDay()
+  return weekday !== 0 && weekday !== 6
+}
+
+function formatarDuracao(minutos: number) {
+  const horas = Math.floor(minutos / 60)
+  const resto = minutos % 60
+  if (horas && resto) return `${horas}h ${resto}min`
+  if (horas) return `${horas}h`
+  return `${resto}min`
+}
+
+function percentuais(partes: number[]) {
+  const total = partes.reduce((soma, valor) => soma + valor, 0)
+  if (!total) return partes.map(() => 0)
+  const arredondados = partes.map((valor) => Math.round((valor / total) * 1000) / 10)
+  const maior = arredondados.indexOf(Math.max(...arredondados))
+  const folga = Math.round((100 - arredondados.reduce((soma, valor) => soma + valor, 0)) * 10) / 10
+  arredondados[maior] = Math.round((arredondados[maior] + folga) * 10) / 10
+  return arredondados
+}
+
+function UsoDoTempo({
+  minutos,
+}: {
+  minutos: Record<TempoAtividade | 'livre', number>
+}) {
+  const valores = TEMPO_SERIES.map((item) => minutos[item.key])
+  const total = valores.reduce((soma, valor) => soma + valor, 0)
+  const partes = percentuais(valores)
+  return (
+    <>
+      <div className="tempo-bar" role="img" aria-label="Percentual da jornada por atividade">
+        {TEMPO_SERIES.map((item, index) =>
+          valores[index] > 0 ? (
+            <span
+              key={item.key}
+              style={{ width: `${partes[index]}%`, background: item.color }}
+              title={`${item.label}: ${partes[index]}%`}
+            />
+          ) : null,
+        )}
+      </div>
+      <ul className="tempo-share">
+        {TEMPO_SERIES.map((item, index) => (
+          <li key={item.key}>
+            <i style={{ background: item.color }} />
+            <span>{item.label}</span>
+            <strong>{partes[index].toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%</strong>
+            <em>{formatarDuracao(valores[index])}</em>
+          </li>
+        ))}
+      </ul>
+      <p className="lab-bi-note">
+        {formatarDuracao(total)} de jornada medida, das 08:00 às 17:00, fora do almoço de 12:00 às
+        13:00.
+      </p>
+    </>
+  )
+}
 
 function monthKey(iso: string): string {
   const date = new Date(iso)
@@ -179,9 +275,12 @@ function personKey(id?: string | null, name?: string | null) {
   return label ? `name:${label}` : ''
 }
 
-function personLabel(name?: string | null) {
-  const text = (name ?? '').trim()
-  return text || 'Sem identificação'
+function isLabTeamMember(user: AppUser) {
+  return (
+    user.role !== 'admin' &&
+    user.approvalStatus === 'approved' &&
+    isLabMedicaoOperator(user)
+  )
 }
 
 export function MinhaProdutividadePanel({
@@ -193,30 +292,59 @@ export function MinhaProdutividadePanel({
   const [ensaios, setEnsaios] = useState<EnsaioSessaoRecord[]>([])
   const [analises, setAnalises] = useState<InspectionAnalysisActivity[]>([])
   const [loadedLaudos, setLoadedLaudos] = useState<RatmLaudo[] | null>(null)
+  const [labUsers, setLabUsers] = useState<AppUser[]>([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     let cancelled = false
     setLoading(true)
-    Promise.allSettled([
-      api.listEnsaiosRealizados(),
-      api.listRatmLaudos(),
-      api.listCompletedInspectionAnalyses(),
-    ]).then(([ensaiosResult, laudosResult, analisesResult]) => {
-      if (cancelled) return
-      setEnsaios(ensaiosResult.status === 'fulfilled' ? ensaiosResult.value.ensaios : [])
-      setLoadedLaudos(
-        laudosResult.status === 'fulfilled'
-          ? laudosResult.value.laudos.map(mapRatmLaudoFromApi)
-          : [],
+    const tasks: Promise<unknown>[] = [
+      api.listEnsaiosRealizados().then(
+        (result) => {
+          if (!cancelled) setEnsaios(result.ensaios)
+        },
+        () => {
+          if (!cancelled) setEnsaios([])
+        },
+      ),
+      api.listRatmLaudos().then(
+        (result) => {
+          if (!cancelled) setLoadedLaudos(result.laudos.map(mapRatmLaudoFromApi))
+        },
+        () => {
+          if (!cancelled) setLoadedLaudos([])
+        },
+      ),
+      api.listCompletedInspectionAnalyses().then(
+        (result) => {
+          if (!cancelled) setAnalises(result.analyses)
+        },
+        () => {
+          if (!cancelled) setAnalises([])
+        },
+      ),
+    ]
+    if (team) {
+      tasks.push(
+        api.listUsers().then(
+          (result) => {
+            if (!cancelled) setLabUsers(result.users.filter(isLabTeamMember))
+          },
+          () => {
+            if (!cancelled) setLabUsers([])
+          },
+        ),
       )
-      setAnalises(analisesResult.status === 'fulfilled' ? analisesResult.value.analyses : [])
-      setLoading(false)
+    } else {
+      setLabUsers([])
+    }
+    Promise.allSettled(tasks).then(() => {
+      if (!cancelled) setLoading(false)
     })
     return () => {
       cancelled = true
     }
-  }, [userId])
+  }, [userId, team])
 
   const sourceLaudos = loadedLaudos ?? laudos
   const includePerson = (id?: string | null, name?: string | null) =>
@@ -251,7 +379,7 @@ export function MinhaProdutividadePanel({
         const key = monthKey(laudo.createdAt)
         if (key) keys.add(key)
       }
-      if (includePerson(laudo.approvedByUserId, null) && laudo.approvedAt) {
+      if (includePerson(laudo.approvedByUserId, laudo.approvedByName) && laudo.approvedAt) {
         const key = monthKey(laudo.approvedAt)
         if (key) keys.add(key)
       }
@@ -305,8 +433,8 @@ export function MinhaProdutividadePanel({
         bump(laudo.createdAt, 'medidores')
       }
       if (
-        includePerson(laudo.approvedByUserId, null) &&
-        personMatches(laudo.approvedByUserId, null) &&
+        includePerson(laudo.approvedByUserId, laudo.approvedByName) &&
+        personMatches(laudo.approvedByUserId, laudo.approvedByName) &&
         laudo.approvedAt &&
         inPeriod(laudo.approvedAt)
       ) {
@@ -360,68 +488,56 @@ export function MinhaProdutividadePanel({
       if (selectedMonth === 'Todos') return true
       return monthKey(iso) === selectedMonth
     }
-    const names = new Map<string, string>()
-    const remember = (id?: string | null, name?: string | null) => {
-      const key = personKey(id, name)
-      if (!key) return ''
-      const label = personLabel(name)
-      const current = names.get(key)
-      if (!current || current === 'Sem identificação') names.set(key, label)
-      return key
-    }
-    for (const laudo of sourceLaudos) {
-      remember(laudo.createdByUserId, laudo.createdByName)
-      remember(laudo.approvedByUserId, null)
-    }
-    for (const ensaio of ensaios) remember(ensaio.createdByUserId, ensaio.createdByName)
-    for (const analise of analises) remember(analise.completedByUserId, analise.completedByName)
-
     const rows = new Map<string, TeamRow>()
-    const rowFor = (key: string) => {
-      const current = rows.get(key)
-      if (current) return current
-      const created: TeamRow = {
+    const byName = new Map<string, string>()
+    for (const user of labUsers) {
+      const key = personKey(user.id, user.name)
+      if (!key) continue
+      rows.set(key, {
         key,
-        name: names.get(key) || 'Sem identificação',
+        name: user.name.trim() || user.registration,
         ratms: 0,
         analisadores: 0,
         documentais: 0,
         aprovacoes: 0,
+      })
+      const label = user.name.trim().toLocaleLowerCase('pt-BR')
+      if (label) byName.set(label, key)
+    }
+    const rowFor = (id?: string | null, name?: string | null) => {
+      if (id) {
+        const byId = rows.get(`id:${id}`)
+        if (byId) return byId
       }
-      rows.set(key, created)
-      return created
+      const label = (name ?? '').trim().toLocaleLowerCase('pt-BR')
+      const key = label ? byName.get(label) : undefined
+      return key ? rows.get(key) : undefined
     }
 
     for (const laudo of sourceLaudos) {
       if (laudo.revokedAt) continue
       if (inPeriod(laudo.createdAt)) {
-        const key = personKey(laudo.createdByUserId, laudo.createdByName)
-        if (key) rowFor(key).ratms += 1
+        const row = rowFor(laudo.createdByUserId, laudo.createdByName)
+        if (row) row.ratms += 1
       }
       if (laudo.approvedAt && inPeriod(laudo.approvedAt)) {
-        const key = personKey(laudo.approvedByUserId, null)
-        if (key) rowFor(key).aprovacoes += 1
+        const row = rowFor(laudo.approvedByUserId, laudo.approvedByName)
+        if (row) row.aprovacoes += 1
       }
     }
     for (const ensaio of ensaios) {
       if (!inPeriod(ensaio.createdAt)) continue
-      const key = personKey(ensaio.createdByUserId, ensaio.createdByName)
-      if (key) rowFor(key).analisadores += 1
+      const row = rowFor(ensaio.createdByUserId, ensaio.createdByName)
+      if (row) row.analisadores += 1
     }
     for (const analise of analises) {
       if (!inPeriod(analise.completedAt)) continue
-      const key = personKey(analise.completedByUserId, analise.completedByName)
-      if (key) rowFor(key).documentais += 1
+      const row = rowFor(analise.completedByUserId, analise.completedByName)
+      if (row) row.documentais += 1
     }
 
-    return [...rows.values()]
-      .filter((row) => row.ratms + row.analisadores + row.documentais + row.aprovacoes > 0)
-      .sort((a, b) => {
-        const totalA = a.ratms + a.analisadores + a.documentais + a.aprovacoes
-        const totalB = b.ratms + b.analisadores + b.documentais + b.aprovacoes
-        return totalB - totalA || a.name.localeCompare(b.name, 'pt-BR')
-      })
-  }, [team, selectedMonth, sourceLaudos, ensaios, analises])
+    return [...rows.values()].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
+  }, [team, selectedMonth, sourceLaudos, ensaios, analises, labUsers])
 
   const collaboratorOptions = useMemo(
     () => [...teamRows].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
@@ -437,6 +553,83 @@ export function MinhaProdutividadePanel({
     selectedPerson === 'Todos'
       ? teamRows
       : teamRows.filter((row) => row.key === selectedPerson)
+
+  const usoDoTempo = useMemo(() => {
+    const vazio = { medidores: 0, analisadores: 0, documentais: 0, aprovacoes: 0, livre: 0 }
+    const pessoas = team
+      ? labUsers.filter((user) => selectedPerson === 'Todos' || personKey(user.id, user.name) === selectedPerson)
+      : [{ id: userId, name: userName, registration: '' }]
+    const combina = (
+      pessoa: { id: string; name: string },
+      id?: string | null,
+      name?: string | null,
+    ) => {
+      if (id && id === pessoa.id) return true
+      if (id && id !== pessoa.id) return false
+      const esperado = pessoa.name.trim().toLocaleLowerCase('pt-BR')
+      const atual = (name ?? '').trim().toLocaleLowerCase('pt-BR')
+      return Boolean(esperado && atual && esperado === atual)
+    }
+    const porPessoaDia = new Map<string, Map<string, Array<{ minuto: number; tipo: TempoAtividade }>>>()
+    const guardar = (
+      iso: string | null | undefined,
+      tipo: TempoAtividade,
+      id?: string | null,
+      name?: string | null,
+    ) => {
+      if (!iso) return
+      const dia = dayKey(iso)
+      const minuto = minutoDoDia(iso)
+      if (!dia || minuto === null || !diaUtil(dia)) return
+      if (selectedMonth !== 'Todos' && monthKey(iso) !== selectedMonth) return
+      for (const pessoa of pessoas) {
+        if (!combina(pessoa, id, name)) continue
+        const chave = personKey(pessoa.id, pessoa.name)
+        const dias = porPessoaDia.get(chave) ?? new Map()
+        const eventos = dias.get(dia) ?? []
+        eventos.push({ minuto, tipo })
+        dias.set(dia, eventos)
+        porPessoaDia.set(chave, dias)
+      }
+    }
+    for (const laudo of sourceLaudos) {
+      if (laudo.revokedAt) continue
+      guardar(laudo.createdAt, 'medidores', laudo.createdByUserId, laudo.createdByName)
+      guardar(laudo.approvedAt, 'aprovacoes', laudo.approvedByUserId, laudo.approvedByName)
+    }
+    for (const ensaio of ensaios) {
+      guardar(ensaio.createdAt, 'analisadores', ensaio.createdByUserId, ensaio.createdByName)
+    }
+    for (const analise of analises) {
+      guardar(analise.completedAt, 'documentais', analise.completedByUserId, analise.completedByName)
+    }
+    const minutos = { ...vazio }
+    for (const dias of porPessoaDia.values()) {
+      for (const eventos of dias.values()) {
+        const ordem = [...eventos].sort((a, b) => a.minuto - b.minuto)
+        let cursor = JORNADA_INICIO
+        for (const evento of ordem) {
+          minutos[evento.tipo] += minutosNaJornada(cursor, evento.minuto)
+          cursor = Math.max(cursor, Math.min(evento.minuto, JORNADA_FIM))
+          if (evento.minuto >= ALMOCO_INICIO && cursor < ALMOCO_FIM) cursor = ALMOCO_FIM
+          if (evento.minuto >= JORNADA_FIM) cursor = JORNADA_FIM
+        }
+        minutos.livre += minutosNaJornada(cursor, JORNADA_FIM)
+      }
+    }
+    const total = TEMPO_SERIES.reduce((soma, item) => soma + minutos[item.key], 0)
+    return { minutos, total }
+  }, [
+    team,
+    labUsers,
+    selectedPerson,
+    selectedMonth,
+    userId,
+    userName,
+    sourceLaudos,
+    ensaios,
+    analises,
+  ])
 
   return (
     <div className="produtividade-panel">
@@ -532,6 +725,21 @@ export function MinhaProdutividadePanel({
         )}
       </section>
 
+      <section className="lab-bi-card produtividade-chart">
+        <h4>Uso do tempo</h4>
+        <p className="lab-bi-note">
+          Jornada de 08:00 às 17:00, com pausa de almoço das 12:00 às 13:00. O tempo desde o
+          registro anterior conta para a atividade que acaba de ser concluída.
+        </p>
+        {loading ? (
+          <p className="lab-bi-empty">Carregando...</p>
+        ) : usoDoTempo.total > 0 ? (
+          <UsoDoTempo minutos={usoDoTempo.minutos} />
+        ) : (
+          <p className="lab-bi-empty">Nenhum dia útil com atividade no período selecionado.</p>
+        )}
+      </section>
+
       {team ? (
         <section className="lab-bi-card produtividade-chart">
           <h4>Por pessoa</h4>
@@ -563,7 +771,7 @@ export function MinhaProdutividadePanel({
               </table>
             </div>
           ) : (
-            <p className="lab-bi-empty">Nenhuma atividade da equipe no período selecionado.</p>
+            <p className="lab-bi-empty">Nenhum usuário com perfil de Laboratório de Medição.</p>
           )}
         </section>
       ) : null}

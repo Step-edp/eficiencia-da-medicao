@@ -34,6 +34,12 @@ import {
   createConsolidacaoCargaClientesBulk,
 } from './routes/consolidacao-carga.js'
 import { memoriaMassaNotasRoutes } from './routes/memoria-massa-notas.js'
+import {
+  consultarEscalaEmail,
+  importarEscala,
+  listarEscalas,
+} from './routes/faturamento-cativos.js'
+import { iniciarConsultaEscalaFaturamento } from './faturamento-escala-mail.js'
 import { getIq09Export, runIq09Script } from './routes/inventario-iq09.js'
 import {
   ratmLaudoRoutes,
@@ -377,6 +383,9 @@ async function start() {
     createConsolidacaoCargaClientesBulk,
   )
 
+  app.get('/api/faturamento-cativos/escala', requireAuth, listarEscalas)
+  app.post('/api/faturamento-cativos/escala/importar', requireAuth, importarEscala)
+  app.post('/api/faturamento-cativos/escala/consultar-email', requireAuth, consultarEscalaEmail)
   app.get('/api/memoria-massa/notas', requireAuth, memoriaMassaNotasRoutes.list)
   app.post('/api/memoria-massa/notas/bulk', requireAuth, memoriaMassaNotasRoutes.createBulk)
   app.patch(
@@ -924,6 +933,7 @@ async function start() {
     await migrate()
     await seed()
     console.log('Banco de dados pronto.')
+    iniciarConsultaEscalaFaturamento()
     void warmupInspectionOcr().catch((error) => {
       console.error('Falha ao pré-carregar OCR de inspeção:', error)
     })
