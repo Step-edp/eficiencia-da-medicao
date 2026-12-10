@@ -99,6 +99,39 @@ const MANUFACTURER_OPTIONS = [
 type FormMode = 'create' | 'edit' | 'passivo' | null
 type PanelView = 'lista' | 'nao-registrados'
 
+function pessoaModelo(nome?: string, matricula?: string) {
+  if (!nome && !matricula) return ''
+  return `${nome || '—'}${matricula ? ` (${matricula})` : ''}`
+}
+
+async function baixarModelosCadastrados(models: MeterModelRecord[]) {
+  const XLSX = await import('xlsx')
+  const linhas = models.map((model) => ({
+    Modelo: model.name,
+    Tipo: model.meterType,
+    Fabricante: model.manufacturer,
+    Tensão: model.voltage,
+    Corrente: model.current,
+    'Fios • Elementos': model.wiresElements,
+    Classe: model.accuracyClass,
+    Constante: model.constant,
+    'Criado por': pessoaModelo(model.createdByName, model.createdByRegistration),
+    'Criado em': model.createdAt ? new Date(model.createdAt).toLocaleString('pt-BR') : '',
+    'Alterado por': model.updatedAt
+      ? pessoaModelo(model.updatedByName, model.updatedByRegistration)
+      : '',
+    'Alterado em': model.updatedAt ? new Date(model.updatedAt).toLocaleString('pt-BR') : '',
+  }))
+  const planilha = XLSX.utils.json_to_sheet(linhas)
+  planilha['!cols'] = Object.keys(linhas[0] ?? { Modelo: '' }).map((coluna) => ({
+    wch: Math.max(coluna.length + 2, 18),
+  }))
+  const livro = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(livro, planilha, 'Modelos')
+  const dia = new Date().toISOString().slice(0, 10)
+  XLSX.writeFile(livro, `modelos-cadastrados-${dia}.xlsx`)
+}
+
 function PencilIcon() {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -1579,13 +1612,55 @@ export function CriarModeloPanel({
                 spellCheck={false}
               />
             </label>
-            <p className="consultar-count" aria-live="polite">
-              {modelSearch.trim()
-                ? `${filteredModels.length} de ${models.length} modelo(s)`
-                : models.length === 1
-                  ? '1 modelo cadastrado'
-                  : `${models.length} modelos cadastrados`}
-            </p>
+            <div className="consultar-toolbar-end">
+              <p className="consultar-count" aria-live="polite">
+                {modelSearch.trim()
+                  ? `${filteredModels.length} de ${models.length} modelo(s)`
+                  : models.length === 1
+                    ? '1 modelo cadastrado'
+                    : `${models.length} modelos cadastrados`}
+              </p>
+              <button
+                type="button"
+                className="consultar-download-button"
+                disabled={!models.length}
+                aria-label="Baixar todos os modelos cadastrados"
+                title="Baixar todos os modelos"
+                onClick={() => {
+                  void baixarModelosCadastrados(models).catch(() => {
+                    setFeedback({
+                      type: 'error',
+                      message: 'Não foi possível baixar a planilha dos modelos.',
+                    })
+                  })
+                }}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    d="M12 3v11"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                  />
+                  <path
+                    d="M8 10l4 4 4-4"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M5 21h14"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </button>
+            </div>
           </div>
         <div className="entrada-table-wrap">
           <table className="data-table">
