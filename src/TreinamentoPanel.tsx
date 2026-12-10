@@ -698,10 +698,12 @@ export function TreinamentoPanel({ podeAplicar = false }: { podeAplicar?: boolea
                         onErro={(mensagem) => setFeedback({ type: 'error', message: mensagem })}
                       />
                     ) : null}
-                    <p className="software-version-line">
-                      {new Date(item.createdAt).toLocaleString('pt-BR')}
-                      {autor ? ` · ${autor}` : ''}
-                    </p>
+                    {podeAplicar ? (
+                      <p className="software-version-line">
+                        {new Date(item.createdAt).toLocaleString('pt-BR')}
+                        {autor ? ` · ${autor}` : ''}
+                      </p>
+                    ) : null}
                     {podeAplicar && item.arquivos.length ? (
                       <ul className="treinamento-arquivos">
                         {item.arquivos.map((arquivo) => (

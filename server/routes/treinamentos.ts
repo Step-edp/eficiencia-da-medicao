@@ -142,7 +142,12 @@ export async function listTreinamentos(_req: Request, res: Response) {
   res.json({
     treinamentos: result.rows.map((row) => {
       const treinamento = mapTreinamento(row)
-      if (!verMaterial) treinamento.arquivos = []
+      if (!verMaterial) {
+        treinamento.arquivos = []
+        treinamento.createdByName = ''
+        treinamento.createdByRegistration = ''
+        treinamento.createdAt = ''
+      }
       return treinamento
     }),
   })
