@@ -581,8 +581,13 @@ export function TreinamentoPanel() {
               </ul>
             ) : null}
           </div>
-          <div className="full-width area-actions">
-            <button type="submit" className="primary-button" disabled={criando}>
+          <div className="full-width treinamento-salvar-bar">
+            <button type="submit" className="treinamento-salvar-button" disabled={criando}>
+              <span className="treinamento-salvar-icone" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                  <path d="M6 12.5l4 4 8-9" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </span>
               {criando ? 'Salvando...' : 'Salvar treinamento'}
             </button>
           </div>
