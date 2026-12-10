@@ -58,6 +58,21 @@ function contentDisposition(filename: string) {
   return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(cleaned)}`
 }
 
+async function podeVerMaterial(req: Request) {
+  if (req.user?.role === 'admin') return true
+  if (!req.user?.id) return false
+  const result = await query<{ work_area: string; work_subtype: string }>(
+    `SELECT work_area, work_subtype FROM users WHERE id = $1`,
+    [req.user.id],
+  )
+  const user = result.rows[0]
+  const subtype = (user?.work_subtype ?? '')
+    .trim()
+    .replace(/\u2013/g, '-')
+    .replace(/\u2014/g, '-')
+  return user?.work_area?.trim() === 'Telemedição' && subtype === 'Backoffice'
+}
+
 function mapTreinamento(row: TreinamentoRow) {
   return {
     id: row.id,
@@ -110,7 +125,14 @@ export async function listTreinamentos(_req: Request, res: Response) {
      GROUP BY t.id, u.name, u.registration
      ORDER BY t.created_at DESC, t.id DESC`,
   )
-  res.json({ treinamentos: result.rows.map(mapTreinamento) })
+  const verMaterial = await podeVerMaterial(_req)
+  res.json({
+    treinamentos: result.rows.map((row) => {
+      const treinamento = mapTreinamento(row)
+      if (!verMaterial) treinamento.arquivos = []
+      return treinamento
+    }),
+  })
 }
 
 export async function createTreinamento(req: Request, res: Response) {
@@ -221,6 +243,12 @@ export async function createTreinamento(req: Request, res: Response) {
 }
 
 export async function downloadTreinamentoArquivo(req: Request, res: Response) {
+  if (!(await podeVerMaterial(req))) {
+    res.status(403).json({
+      error: 'O material do treinamento é visível só para o backoffice e o administrador.',
+    })
+    return
+  }
   const id = Number(req.params.arquivoId)
   if (!Number.isInteger(id) || id <= 0) {
     res.status(400).json({ error: 'Identificador inválido.' })

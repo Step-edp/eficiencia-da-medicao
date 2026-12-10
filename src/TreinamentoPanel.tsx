@@ -684,23 +684,25 @@ export function TreinamentoPanel({ podeAplicar = false }: { podeAplicar?: boolea
                       {new Date(item.createdAt).toLocaleString('pt-BR')}
                       {autor ? ` · ${autor}` : ''}
                     </p>
-                    <ul className="treinamento-arquivos">
-                      {item.arquivos.map((arquivo) => (
-                        <li key={arquivo.id}>
-                          <button
-                            type="button"
-                            className="secondary-button"
-                            disabled={baixandoId === arquivo.id}
-                            onClick={(event) => {
-                              event.stopPropagation()
-                              void baixar(arquivo.id, arquivo.name)
-                            }}
-                          >
-                            {arquivo.name}
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
+                    {podeAplicar && item.arquivos.length ? (
+                      <ul className="treinamento-arquivos">
+                        {item.arquivos.map((arquivo) => (
+                          <li key={arquivo.id}>
+                            <button
+                              type="button"
+                              className="secondary-button"
+                              disabled={baixandoId === arquivo.id}
+                              onClick={(event) => {
+                                event.stopPropagation()
+                                void baixar(arquivo.id, arquivo.name)
+                              }}
+                            >
+                              {arquivo.name}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
                     {podeAplicar ? (
                       <button
                         type="button"
