@@ -2644,8 +2644,7 @@ function HomePanel({
       title: 'Telemedição',
       description:
         'Monitoramento remoto, coleta de dados em tempo real e gestão de alertas.',
-      details:
-        'Monitore ativos remotamente, acompanhe telemetria em tempo real e trate alertas críticos com agilidade.',
+      details: '',
     },
     {
       title: 'Equipe de campo',
