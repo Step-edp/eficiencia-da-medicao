@@ -491,7 +491,7 @@ function FormularioEdicao({
       return
     }
     try {
-      const lidos = []
+      const lidos: { name: string; dataUrl: string }[] = []
       for (const arquivo of lista) {
         const dataUrl = await readAttachmentAsDataUrl(arquivo, {
           maxBytes: 40_000_000,
