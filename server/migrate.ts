@@ -879,6 +879,7 @@ export async function migrate() {
       id SERIAL PRIMARY KEY,
       name TEXT NOT NULL,
       description TEXT NOT NULL DEFAULT '',
+      audience TEXT NOT NULL DEFAULT '',
       cover_photo TEXT NOT NULL DEFAULT '',
       created_by_user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -887,6 +888,10 @@ export async function migrate() {
   await query(`
     ALTER TABLE treinamentos
       ADD COLUMN IF NOT EXISTS cover_photo TEXT NOT NULL DEFAULT ''
+  `)
+  await query(`
+    ALTER TABLE treinamentos
+      ADD COLUMN IF NOT EXISTS audience TEXT NOT NULL DEFAULT ''
   `)
   await query(`
     CREATE INDEX IF NOT EXISTS idx_treinamentos_created_at

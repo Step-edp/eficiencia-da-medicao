@@ -384,6 +384,7 @@ export type TreinamentoRecord = {
   id: number
   name: string
   description: string
+  audience?: string
   coverPhoto?: string
   createdAt: string
   createdByName?: string
@@ -1763,6 +1764,7 @@ export const api = {
   createTreinamento: (payload: {
     name: string
     description: string
+    audience: string
     coverPhoto: string
     files: { name: string; dataUrl: string }[]
   }) =>

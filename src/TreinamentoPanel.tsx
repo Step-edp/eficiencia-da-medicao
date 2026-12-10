@@ -30,6 +30,7 @@ export function TreinamentoPanel() {
   const [baixandoId, setBaixandoId] = useState<number | null>(null)
   const [nome, setNome] = useState('')
   const [descricao, setDescricao] = useState('')
+  const [publico, setPublico] = useState('')
   const [capa, setCapa] = useState('')
   const [arquivos, setArquivos] = useState<ArquivoSelecionado[]>([])
   const [pesquisa, setPesquisa] = useState('')
@@ -66,7 +67,7 @@ export function TreinamentoPanel() {
     if (!termo) return treinamentos
     return treinamentos.filter((item) => {
       const texto = normalizar(
-        [item.name, item.description, ...item.arquivos.map((arquivo) => arquivo.name)].join(' '),
+        [item.name, item.description, item.audience, ...item.arquivos.map((arquivo) => arquivo.name)].join(' '),
       )
       return texto.includes(termo)
     })
@@ -75,6 +76,7 @@ export function TreinamentoPanel() {
   const limparFormulario = () => {
     setNome('')
     setDescricao('')
+    setPublico('')
     setCapa('')
     setArquivos([])
   }
@@ -134,6 +136,10 @@ export function TreinamentoPanel() {
       setFeedback({ type: 'error', message: 'Informe a descrição do treinamento.' })
       return
     }
+    if (!publico.trim()) {
+      setFeedback({ type: 'error', message: 'Informe o público do treinamento.' })
+      return
+    }
     if (!capa) {
       setFeedback({ type: 'error', message: 'Envie a foto de capa do treinamento.' })
       return
@@ -148,6 +154,7 @@ export function TreinamentoPanel() {
       const { treinamento } = await api.createTreinamento({
         name: nome.trim(),
         description: descricao.trim(),
+        audience: publico.trim(),
         coverPhoto: capa,
         files: arquivos,
       })
@@ -246,6 +253,18 @@ export function TreinamentoPanel() {
               value={descricao}
               onChange={(event) => setDescricao(event.target.value)}
               placeholder="O que esse treinamento cobre"
+              disabled={criando}
+              required
+            />
+          </label>
+          <label className="full-width">
+            Público
+            <input
+              type="text"
+              value={publico}
+              onChange={(event) => setPublico(event.target.value)}
+              placeholder="Ex.: Técnicos de campo e backoffice"
+              maxLength={240}
               disabled={criando}
               required
             />
@@ -355,7 +374,7 @@ export function TreinamentoPanel() {
               type="search"
               value={pesquisa}
               onChange={(event) => setPesquisa(event.target.value)}
-              placeholder="Pesquisar por nome, descrição ou arquivo"
+              placeholder="Pesquisar por nome, descrição, público ou arquivo"
               autoComplete="off"
               spellCheck={false}
             />
@@ -384,6 +403,7 @@ export function TreinamentoPanel() {
                   <h3>{item.name}</h3>
                 </header>
                 <p>{item.description}</p>
+                {item.audience ? <p className="treinamento-publico">Público: {item.audience}</p> : null}
                 <p className="software-version-line">
                   {new Date(item.createdAt).toLocaleString('pt-BR')}
                   {autor ? ` · ${autor}` : ''}
