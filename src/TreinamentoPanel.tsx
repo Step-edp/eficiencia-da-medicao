@@ -1,4 +1,4 @@
-import { FormEvent, useCallback, useEffect, useId, useMemo, useState } from 'react'
+import { DragEvent, FormEvent, PointerEvent, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { api, ApiError, type TreinamentoRecord } from './api'
 import { LoginFeedback } from './LoginFeedback'
 import { readAttachmentAsDataUrl } from './readAttachmentAsDataUrl'
@@ -22,6 +22,37 @@ function normalizar(texto: string) {
   return texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 }
 
+function limitarPosicao(valor: number) {
+  return Math.min(100, Math.max(0, valor))
+}
+
+function recortarCapa(dataUrl: string, posX: number, posY: number, aspecto: number) {
+  return new Promise<string>((resolve, reject) => {
+    const image = new Image()
+    image.onload = () => {
+      const largura = 1600
+      const altura = Math.max(1, Math.round(largura / Math.max(aspecto, 0.5)))
+      const canvas = document.createElement('canvas')
+      canvas.width = largura
+      canvas.height = altura
+      const context = canvas.getContext('2d')
+      if (!context) {
+        reject(new Error('Não foi possível posicionar a capa.'))
+        return
+      }
+      const escala = Math.max(largura / image.width, altura / image.height)
+      const desenhadaLargura = image.width * escala
+      const desenhadaAltura = image.height * escala
+      const x = -(desenhadaLargura - largura) * (limitarPosicao(posX) / 100)
+      const y = -(desenhadaAltura - altura) * (limitarPosicao(posY) / 100)
+      context.drawImage(image, x, y, desenhadaLargura, desenhadaAltura)
+      resolve(canvas.toDataURL('image/jpeg', 0.86))
+    }
+    image.onerror = () => reject(new Error('Não foi possível posicionar a capa.'))
+    image.src = dataUrl
+  })
+}
+
 export function TreinamentoPanel() {
   const [treinamentos, setTreinamentos] = useState<TreinamentoRecord[]>([])
   const [loading, setLoading] = useState(true)
@@ -32,6 +63,11 @@ export function TreinamentoPanel() {
   const [descricao, setDescricao] = useState('')
   const [publico, setPublico] = useState('')
   const [capa, setCapa] = useState('')
+  const [capaPosicao, setCapaPosicao] = useState({ x: 50, y: 50 })
+  const [capaSobre, setCapaSobre] = useState(false)
+  const [materialSobre, setMaterialSobre] = useState(false)
+  const quadroRef = useRef<HTMLDivElement>(null)
+  const arrasteRef = useRef<{ x: number; y: number; px: number; py: number } | null>(null)
   const [arquivos, setArquivos] = useState<ArquivoSelecionado[]>([])
   const [pesquisa, setPesquisa] = useState('')
   const [aberto, setAberto] = useState<{ treinamento: TreinamentoRecord; aplicar: boolean } | null>(
@@ -78,6 +114,7 @@ export function TreinamentoPanel() {
     setDescricao('')
     setPublico('')
     setCapa('')
+    setCapaPosicao({ x: 50, y: 50 })
     setArquivos([])
   }
 
@@ -90,6 +127,7 @@ export function TreinamentoPanel() {
         quality: 0.82,
       })
       setCapa(dataUrl)
+      setCapaPosicao({ x: 50, y: 50 })
     } catch (erro) {
       setFeedback({
         type: 'error',
@@ -151,11 +189,14 @@ export function TreinamentoPanel() {
     setCriando(true)
     setFeedback(null)
     try {
+      const aspecto =
+        (quadroRef.current?.clientWidth || 1200) / (quadroRef.current?.clientHeight || 180)
+      const coverPhoto = await recortarCapa(capa, capaPosicao.x, capaPosicao.y, aspecto)
       const { treinamento } = await api.createTreinamento({
         name: nome.trim(),
         description: descricao.trim(),
         audience: publico.trim(),
-        coverPhoto: capa,
+        coverPhoto,
         files: arquivos,
       })
       setTreinamentos((atual) => [treinamento, ...atual])
@@ -185,6 +226,44 @@ export function TreinamentoPanel() {
     } finally {
       setBaixandoId(null)
     }
+  }
+
+  const iniciarArraste = (event: PointerEvent<HTMLDivElement>) => {
+    if (!capa) return
+    event.currentTarget.setPointerCapture(event.pointerId)
+    arrasteRef.current = {
+      x: event.clientX,
+      y: event.clientY,
+      px: capaPosicao.x,
+      py: capaPosicao.y,
+    }
+  }
+
+  const moverArraste = (event: PointerEvent<HTMLDivElement>) => {
+    const inicio = arrasteRef.current
+    const quadro = quadroRef.current
+    if (!inicio || !quadro) return
+    const dx = event.clientX - inicio.x
+    const dy = event.clientY - inicio.y
+    const rect = quadro.getBoundingClientRect()
+    setCapaPosicao({
+      x: limitarPosicao(inicio.px - (dx / Math.max(rect.width, 1)) * 100),
+      y: limitarPosicao(inicio.py - (dy / Math.max(rect.height, 1)) * 100),
+    })
+  }
+
+  const soltarArquivos = (event: DragEvent, destino: 'capa' | 'material') => {
+    event.preventDefault()
+    if (destino === 'capa') setCapaSobre(false)
+    else setMaterialSobre(false)
+    const lista = event.dataTransfer.files
+    if (!lista?.length) return
+    if (destino === 'capa') {
+      const imagem = [...lista].find((arquivo) => arquivo.type.startsWith('image/'))
+      if (imagem) void escolherCapa(imagem)
+      return
+    }
+    void adicionarArquivos(lista)
   }
 
   if (aberto) {
@@ -269,10 +348,101 @@ export function TreinamentoPanel() {
               required
             />
           </label>
-          <div className="full-width">
-            <label className="secondary-button prefaturamento-importar" htmlFor={`${inputId}-capa`}>
-              Foto de capa
-            </label>
+          <div className="full-width treinamento-upload">
+            <span className="treinamento-campo-titulo">Foto de capa</span>
+            {capa ? (
+              <div className="treinamento-capa-editor">
+                <div
+                  ref={quadroRef}
+                  className="treinamento-capa-quadro"
+                  onPointerDown={iniciarArraste}
+                  onPointerMove={moverArraste}
+                  onPointerUp={() => {
+                    arrasteRef.current = null
+                  }}
+                  onPointerCancel={() => {
+                    arrasteRef.current = null
+                  }}
+                >
+                  <img
+                    src={capa}
+                    alt="Prévia da capa do treinamento"
+                    draggable={false}
+                    style={{ objectPosition: `${capaPosicao.x}% ${capaPosicao.y}%` }}
+                  />
+                  <span className="treinamento-capa-dica">Arraste para posicionar</span>
+                </div>
+                <div className="treinamento-capa-legenda">
+                  <strong>{nome.trim() || 'Nome do treinamento'}</strong>
+                  <span>{publico.trim() || 'Público'}</span>
+                </div>
+                <div className="treinamento-capa-eixos">
+                  <label>
+                    Horizontal
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={Math.round(capaPosicao.x)}
+                      disabled={criando}
+                      onChange={(event) =>
+                        setCapaPosicao((atual) => ({ ...atual, x: Number(event.target.value) }))
+                      }
+                    />
+                  </label>
+                  <label>
+                    Vertical
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={Math.round(capaPosicao.y)}
+                      disabled={criando}
+                      onChange={(event) =>
+                        setCapaPosicao((atual) => ({ ...atual, y: Number(event.target.value) }))
+                      }
+                    />
+                  </label>
+                </div>
+                <div className="treinamento-upload-acoes">
+                  <label className="treinamento-upload-acao" htmlFor={`${inputId}-capa`}>
+                    Trocar foto
+                  </label>
+                  <button
+                    type="button"
+                    className="treinamento-upload-acao"
+                    disabled={criando}
+                    onClick={() => {
+                      setCapa('')
+                      setCapaPosicao({ x: 50, y: 50 })
+                    }}
+                  >
+                    Remover
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <label
+                className={`treinamento-drop ${capaSobre ? 'sobre' : ''}`}
+                htmlFor={`${inputId}-capa`}
+                onDragOver={(event) => {
+                  event.preventDefault()
+                  setCapaSobre(true)
+                }}
+                onDragLeave={() => setCapaSobre(false)}
+                onDrop={(event) => soltarArquivos(event, 'capa')}
+              >
+                <span className="treinamento-drop-icone" aria-hidden="true">
+                  <svg viewBox="0 0 24 24">
+                    <rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" strokeWidth="1.8" />
+                    <circle cx="9" cy="10" r="1.4" fill="currentColor" />
+                    <path d="M7 16l3.2-3.2a1 1 0 0 1 1.4 0L16 17" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                  </svg>
+                </span>
+                <strong>Arraste a foto ou clique para escolher</strong>
+                <span>JPG, PNG ou WebP, até 12 MB</span>
+              </label>
+            )}
             <input
               id={`${inputId}-capa`}
               className="sr-only"
@@ -285,24 +455,28 @@ export function TreinamentoPanel() {
                 if (arquivo) void escolherCapa(arquivo)
               }}
             />
-            <p className="field-hint">JPG, PNG ou WebP, com no máximo 12 MB.</p>
-            {capa ? (
-              <div className="treinamento-capa-preview">
-                <img src={capa} alt="Foto de capa do treinamento" />
-                <button
-                  type="button"
-                  className="secondary-button compact-button"
-                  disabled={criando}
-                  onClick={() => setCapa('')}
-                >
-                  Remover capa
-                </button>
-              </div>
-            ) : null}
           </div>
-          <div className="full-width">
-            <label className="secondary-button prefaturamento-importar" htmlFor={inputId}>
-              Enviar material
+          <div className="full-width treinamento-upload">
+            <span className="treinamento-campo-titulo">Material</span>
+            <label
+              className={`treinamento-drop ${materialSobre ? 'sobre' : ''}`}
+              htmlFor={inputId}
+              onDragOver={(event) => {
+                event.preventDefault()
+                setMaterialSobre(true)
+              }}
+              onDragLeave={() => setMaterialSobre(false)}
+              onDrop={(event) => soltarArquivos(event, 'material')}
+            >
+              <span className="treinamento-drop-icone" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                  <path d="M12 4v11" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                  <path d="M8 8l4-4 4 4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                  <path d="M5 20h14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                </svg>
+              </span>
+              <strong>Arraste os arquivos ou clique para escolher</strong>
+              <span>PowerPoint, PDF, Word ou Excel. Até {MAX_ARQUIVOS} arquivos de 40 MB.</span>
             </label>
             <input
               id={inputId}
@@ -317,9 +491,6 @@ export function TreinamentoPanel() {
                 if (lista?.length) void adicionarArquivos(lista)
               }}
             />
-            <p className="field-hint">
-              PowerPoint, PDF, Word ou Excel. Até {MAX_ARQUIVOS} arquivos, com no máximo 40 MB cada.
-            </p>
             {arquivos.length ? (
               <ul className="treinamento-arquivos">
                 {arquivos.map((arquivo, indice) => (
@@ -327,13 +498,13 @@ export function TreinamentoPanel() {
                     <span>{arquivo.name}</span>
                     <button
                       type="button"
-                      className="secondary-button compact-button"
                       disabled={criando}
+                      aria-label={`Remover ${arquivo.name}`}
                       onClick={() =>
                         setArquivos((atual) => atual.filter((_, posicao) => posicao !== indice))
                       }
                     >
-                      Remover
+                      ×
                     </button>
                   </li>
                 ))}

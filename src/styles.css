@@ -10941,27 +10941,158 @@ input[type='file'] {
   gap: 8px;
 }
 
-.treinamento-capa-preview {
-  display: grid;
-  gap: 8px;
-  justify-items: start;
-  margin-top: 10px;
-}
-
-.treinamento-capa-preview img,
 .treinamento-capa {
   display: block;
-  width: 100%;
-  max-height: 220px;
+  width: calc(100% + 36px);
+  height: 180px;
+  margin: -16px -18px 14px;
   object-fit: cover;
-  border-radius: 12px;
+  border-radius: 16px 16px 0 0;
 }
 
-.treinamento-capa {
-  margin: -16px -18px 14px;
-  width: calc(100% + 36px);
-  max-height: 180px;
-  border-radius: 16px 16px 0 0;
+.treinamento-upload {
+  display: grid;
+  gap: 10px;
+}
+
+.treinamento-drop {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 28px 18px;
+  border-radius: 18px;
+  border: 1.5px dashed rgba(91, 240, 0, 0.45);
+  background:
+    radial-gradient(circle at 50% 0%, rgba(91, 240, 0, 0.14), transparent 55%),
+    rgba(4, 24, 40, 0.55);
+  color: var(--text-soft);
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+}
+
+.treinamento-drop strong {
+  color: #f4fff0;
+  font-size: 1rem;
+}
+
+.treinamento-drop.sobre,
+.treinamento-drop:hover {
+  border-color: #7dff3a;
+  box-shadow: 0 0 0 4px rgba(91, 240, 0, 0.12), 0 12px 30px rgba(91, 240, 0, 0.16);
+  transform: translateY(-1px);
+}
+
+.treinamento-drop-icone {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  margin-bottom: 4px;
+  border-radius: 14px;
+  color: #042033;
+  background: linear-gradient(180deg, #d8ff6a, #5bf000);
+  box-shadow: 0 0 16px rgba(91, 240, 0, 0.45);
+}
+
+.treinamento-drop-icone svg {
+  width: 24px;
+  height: 24px;
+}
+
+.treinamento-capa-editor {
+  display: grid;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 18px;
+  border: 1px solid rgba(91, 240, 0, 0.28);
+  background: rgba(4, 24, 40, 0.55);
+}
+
+.treinamento-capa-quadro {
+  position: relative;
+  height: 180px;
+  overflow: hidden;
+  border-radius: 14px 14px 0 0;
+  cursor: grab;
+  touch-action: none;
+  background: #021018;
+}
+
+.treinamento-capa-quadro:active {
+  cursor: grabbing;
+}
+
+.treinamento-capa-quadro img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  user-select: none;
+}
+
+.treinamento-capa-dica {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(4, 24, 40, 0.72);
+  color: #f4fff0;
+  font-size: 0.78rem;
+  pointer-events: none;
+}
+
+.treinamento-capa-legenda {
+  display: grid;
+  gap: 2px;
+  margin-top: -4px;
+}
+
+.treinamento-capa-legenda strong {
+  font-size: 1.05rem;
+}
+
+.treinamento-capa-legenda span {
+  color: var(--text-soft);
+  font-size: 0.88rem;
+}
+
+.treinamento-capa-eixos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.treinamento-capa-eixos label {
+  display: grid;
+  gap: 6px;
+  color: var(--text-soft);
+  font-size: 0.84rem;
+}
+
+.treinamento-capa-eixos input[type='range'] {
+  width: 100%;
+  accent-color: #5bf000;
+}
+
+.treinamento-upload-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.treinamento-upload-acao {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid rgba(91, 240, 0, 0.4);
+  border-radius: 999px;
+  padding: 8px 14px;
+  background: transparent;
+  color: #d8ff6a;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
 }
 
 .treinamento-arquivos {
@@ -10977,6 +11108,31 @@ input[type='file'] {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  max-width: 100%;
+  padding: 6px 6px 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(91, 240, 0, 0.28);
+  background: rgba(91, 240, 0, 0.08);
+}
+
+.treinamento-arquivo-chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.treinamento-arquivo-chip button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(4, 24, 40, 0.55);
+  color: #f4fff0;
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
 }
 
 .treinamento-card {
