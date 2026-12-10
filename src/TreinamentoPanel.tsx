@@ -459,34 +459,6 @@ export function TreinamentoPanel() {
                     <span>{publico.trim() || 'Público sugerido'}</span>
                   </div>
                 </div>
-                <div className="treinamento-capa-eixos">
-                  <label>
-                    Horizontal
-                    <input
-                      type="range"
-                      min={0}
-                      max={100}
-                      value={Math.round(capaPosicao.x)}
-                      disabled={criando}
-                      onChange={(event) =>
-                        setCapaPosicao((atual) => ({ ...atual, x: Number(event.target.value) }))
-                      }
-                    />
-                  </label>
-                  <label>
-                    Vertical
-                    <input
-                      type="range"
-                      min={0}
-                      max={100}
-                      value={Math.round(capaPosicao.y)}
-                      disabled={criando}
-                      onChange={(event) =>
-                        setCapaPosicao((atual) => ({ ...atual, y: Number(event.target.value) }))
-                      }
-                    />
-                  </label>
-                </div>
                 <div className="treinamento-upload-acoes">
                   <label className="treinamento-upload-acao" htmlFor={`${inputId}-capa`}>
                     Trocar foto

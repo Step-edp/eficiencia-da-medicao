@@ -11079,24 +11079,6 @@ input[type='file'] {
   font-size: 0.88rem;
 }
 
-.treinamento-capa-eixos {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-}
-
-.treinamento-capa-eixos label {
-  display: grid;
-  gap: 6px;
-  color: var(--text-soft);
-  font-size: 0.84rem;
-}
-
-.treinamento-capa-eixos input[type='range'] {
-  width: 100%;
-  accent-color: #5bf000;
-}
-
 .treinamento-upload-acoes {
   display: flex;
   flex-wrap: wrap;
