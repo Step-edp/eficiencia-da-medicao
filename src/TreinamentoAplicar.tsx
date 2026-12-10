@@ -312,16 +312,18 @@ function EventoCard({
 export function TreinamentoAplicar({
   treinamento,
   iniciarFormulario,
+  podeAplicar,
   onBack,
 }: {
   treinamento: TreinamentoRecord
   iniciarFormulario: boolean
+  podeAplicar: boolean
   onBack: () => void
 }) {
   const formId = useId()
   const [eventos, setEventos] = useState<TreinamentoEventoRecord[]>([])
   const [loading, setLoading] = useState(true)
-  const [formAberto, setFormAberto] = useState(iniciarFormulario)
+  const [formAberto, setFormAberto] = useState(iniciarFormulario && podeAplicar)
   const [salvando, setSalvando] = useState(false)
   const [data, setData] = useState(hoje())
   const [horario, setHorario] = useState('08:00')
@@ -399,22 +401,27 @@ export function TreinamentoAplicar({
         </button>
       </div>
 
-      <article className="software-card treinamento-card">
+      <article className="treinamento-poster-destaque">
         {treinamento.coverPhoto ? (
-          <img className="treinamento-capa" src={treinamento.coverPhoto} alt="" />
+          <img className="treinamento-poster-capa" src={treinamento.coverPhoto} alt="" />
         ) : null}
-        <h3>{treinamento.name}</h3>
-        <p>{treinamento.description}</p>
-        {treinamento.audience ? (
-          <p className="treinamento-publico">
-            <span className="treinamento-publico-rotulo">Público sugerido</span>
-            {treinamento.audience
-              .split(';')
-              .map((item) => item.trim())
-              .filter(Boolean)
-              .join(' • ')}
-          </p>
-        ) : null}
+        <div className="treinamento-poster-corpo">
+          <h3>{treinamento.name}</h3>
+          <p>{treinamento.description}</p>
+          {treinamento.audience ? (
+            <p className="treinamento-publico">
+              <span className="treinamento-publico-rotulo">Público sugerido</span>
+              {treinamento.audience
+                .split(';')
+                .map((item) => item.trim())
+                .filter(Boolean)
+                .join(' • ')}
+            </p>
+          ) : null}
+          {eventos.some((evento) => situacao(evento.data, evento.horario) === 'Programado') ? (
+            <p className="treinamento-turma-aviso">Nova turma aberta</p>
+          ) : null}
+        </div>
       </article>
 
       {feedback ? (
@@ -425,6 +432,7 @@ export function TreinamentoAplicar({
         />
       ) : null}
 
+      {podeAplicar ? (
       <button
         type="button"
         className="treinamento-aplicar-button"
@@ -439,6 +447,7 @@ export function TreinamentoAplicar({
         </svg>
         {formAberto ? 'Fechar formulário' : 'Aplicar treinamento'}
       </button>
+      ) : null}
 
       {formAberto ? (
         <form className="material-form-grid apresentacao-form" onSubmit={(event) => void aplicar(event)}>
@@ -513,9 +522,6 @@ export function TreinamentoAplicar({
       ) : null}
 
       {loading ? <p className="entrada-panel-empty">Carregando aplicações...</p> : null}
-      {!loading && eventos.length === 0 ? (
-        <p className="entrada-panel-empty">Este treinamento ainda não foi aplicado.</p>
-      ) : null}
       {eventos.map((evento) => (
         <EventoCard
           key={evento.id}

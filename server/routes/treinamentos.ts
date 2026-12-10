@@ -24,6 +24,8 @@ type TreinamentoRow = {
   created_by_name: string | null
   created_by_registration: string | null
   arquivos: TreinamentoArquivo[] | null
+  proxima_turma_data: string | null
+  proxima_turma_horario: string | null
 }
 
 function isAllowedAttachment(dataUrl: string) {
@@ -67,6 +69,8 @@ function mapTreinamento(row: TreinamentoRow) {
     createdByName: row.created_by_name || '',
     createdByRegistration: row.created_by_registration || '',
     arquivos: Array.isArray(row.arquivos) ? row.arquivos : [],
+    proximaTurmaData: row.proxima_turma_data,
+    proximaTurmaHorario: row.proxima_turma_horario,
   }
 }
 
@@ -81,7 +85,25 @@ export async function listTreinamentos(_req: Request, res: Response) {
                 ORDER BY a.id
               ) FILTER (WHERE a.id IS NOT NULL),
               '[]'
-            ) AS arquivos
+            ) AS arquivos,
+            (
+              SELECT to_char(e.realizado_em, 'YYYY-MM-DD')
+              FROM treinamento_eventos e
+              WHERE e.treinamento_id = t.id
+                AND e.horario ~ '^[0-2][0-9]:[0-5][0-9]$'
+                AND (e.realizado_em + e.horario::time) > (NOW() AT TIME ZONE 'America/Sao_Paulo')
+              ORDER BY e.realizado_em, e.horario
+              LIMIT 1
+            ) AS proxima_turma_data,
+            (
+              SELECT e.horario
+              FROM treinamento_eventos e
+              WHERE e.treinamento_id = t.id
+                AND e.horario ~ '^[0-2][0-9]:[0-5][0-9]$'
+                AND (e.realizado_em + e.horario::time) > (NOW() AT TIME ZONE 'America/Sao_Paulo')
+              ORDER BY e.realizado_em, e.horario
+              LIMIT 1
+            ) AS proxima_turma_horario
      FROM treinamentos t
      LEFT JOIN users u ON u.id = t.created_by_user_id
      LEFT JOIN treinamento_arquivos a ON a.treinamento_id = t.id

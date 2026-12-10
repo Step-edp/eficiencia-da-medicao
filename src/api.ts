@@ -390,6 +390,8 @@ export type TreinamentoRecord = {
   createdByName?: string
   createdByRegistration?: string
   arquivos: TreinamentoArquivoRecord[]
+  proximaTurmaData?: string | null
+  proximaTurmaHorario?: string | null
 }
 
 export type SoftwareRecord = {

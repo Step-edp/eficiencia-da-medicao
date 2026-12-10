@@ -6924,7 +6924,9 @@ function HomePanel({
             />
             <p className="section-tag">Telemedição</p>
             <h2>Treinamento</h2>
-            <TreinamentoPanel />
+            <TreinamentoPanel
+              podeAplicar={currentUser.role === 'admin' || isTelemedicaoBackoffice(currentUser)}
+            />
           </section>
         </main>
       )

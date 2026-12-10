@@ -22,6 +22,13 @@ function normalizar(texto: string) {
   return texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 }
 
+function dataTurma(iso?: string | null) {
+  if (!iso) return ''
+  const [ano, mes, dia] = iso.split('-')
+  if (!ano || !mes || !dia) return iso
+  return `${dia}/${mes}/${ano}`
+}
+
 function publicoComBolinhas(valor: string) {
   return valor
     .split(';')
@@ -61,7 +68,7 @@ function recortarCapa(dataUrl: string, posX: number, posY: number, aspecto: numb
   })
 }
 
-export function TreinamentoPanel() {
+export function TreinamentoPanel({ podeAplicar = false }: { podeAplicar?: boolean }) {
   const [treinamentos, setTreinamentos] = useState<TreinamentoRecord[]>([])
   const [loading, setLoading] = useState(true)
   const [formAberto, setFormAberto] = useState(false)
@@ -79,6 +86,7 @@ export function TreinamentoPanel() {
   const [capaSobre, setCapaSobre] = useState(false)
   const [materialSobre, setMaterialSobre] = useState(false)
   const quadroRef = useRef<HTMLDivElement>(null)
+  const rolarRef = useRef<HTMLDivElement>(null)
   const arrasteRef = useRef<{ x: number; y: number; px: number; py: number } | null>(null)
   const [arquivos, setArquivos] = useState<ArquivoSelecionado[]>([])
   const [pesquisa, setPesquisa] = useState('')
@@ -323,7 +331,8 @@ export function TreinamentoPanel() {
       <TreinamentoAplicar
         key={aberto.treinamento.id}
         treinamento={aberto.treinamento}
-        iniciarFormulario={aberto.aplicar}
+        iniciarFormulario={aberto.aplicar && podeAplicar}
+        podeAplicar={podeAplicar}
         onBack={() => setAberto(null)}
       />
     )
@@ -633,66 +642,96 @@ export function TreinamentoPanel() {
       ) : null}
 
       {filtrados.length ? (
-        <div className="software-list">
-          {filtrados.map((item) => {
-            const autor = pessoa(item.createdByName, item.createdByRegistration)
-            return (
-              <article
-                key={item.id}
-                className="software-card treinamento-card"
-                onClick={() => setAberto({ treinamento: item, aplicar: false })}
-              >
-                {item.coverPhoto ? (
-                  <img className="treinamento-capa" src={item.coverPhoto} alt="" />
-                ) : null}
-                <header className="software-card-header">
-                  <h3>{item.name}</h3>
-                </header>
-                <p>{item.description}</p>
-                {item.audience ? (
-                  <p className="treinamento-publico">
-                    <span className="treinamento-publico-rotulo">Público sugerido</span>
-                    {publicoComBolinhas(item.audience)}
-                  </p>
-                ) : null}
-                <p className="software-version-line">
-                  {new Date(item.createdAt).toLocaleString('pt-BR')}
-                  {autor ? ` · ${autor}` : ''}
-                </p>
-                <ul className="treinamento-arquivos">
-                  {item.arquivos.map((arquivo) => (
-                    <li key={arquivo.id}>
+        <div className="treinamento-vitrine">
+          {filtrados.length > 1 ? (
+            <button
+              type="button"
+              className="treinamento-rolar"
+              aria-label="Ver treinamentos anteriores"
+              onClick={() => rolarRef.current?.scrollBy({ left: -300, behavior: 'smooth' })}
+            >
+              ‹
+            </button>
+          ) : null}
+          <div className="treinamento-rolagem" ref={rolarRef}>
+            {filtrados.map((item) => {
+              const autor = pessoa(item.createdByName, item.createdByRegistration)
+              const turma = item.proximaTurmaData
+                ? `Nova turma aberta · ${dataTurma(item.proximaTurmaData)}${item.proximaTurmaHorario ? ` · ${item.proximaTurmaHorario}` : ''}`
+                : ''
+              return (
+                <article
+                  key={item.id}
+                  className="treinamento-poster"
+                  onClick={() => setAberto({ treinamento: item, aplicar: false })}
+                >
+                  {item.coverPhoto ? (
+                    <img className="treinamento-poster-capa" src={item.coverPhoto} alt="" />
+                  ) : (
+                    <div className="treinamento-poster-capa treinamento-poster-sem-capa" />
+                  )}
+                  <div className="treinamento-poster-corpo">
+                    <h3>{item.name}</h3>
+                    <p className="treinamento-poster-desc">{item.description}</p>
+                    {item.audience ? (
+                      <p className="treinamento-publico">
+                        <span className="treinamento-publico-rotulo">Público sugerido</span>
+                        {publicoComBolinhas(item.audience)}
+                      </p>
+                    ) : null}
+                    {turma ? <p className="treinamento-turma-aviso">{turma}</p> : null}
+                    <p className="software-version-line">
+                      {new Date(item.createdAt).toLocaleString('pt-BR')}
+                      {autor ? ` · ${autor}` : ''}
+                    </p>
+                    <ul className="treinamento-arquivos">
+                      {item.arquivos.map((arquivo) => (
+                        <li key={arquivo.id}>
+                          <button
+                            type="button"
+                            className="secondary-button"
+                            disabled={baixandoId === arquivo.id}
+                            onClick={(event) => {
+                              event.stopPropagation()
+                              void baixar(arquivo.id, arquivo.name)
+                            }}
+                          >
+                            {arquivo.name}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                    {podeAplicar ? (
                       <button
                         type="button"
-                        className="secondary-button"
-                        disabled={baixandoId === arquivo.id}
+                        className="treinamento-aplicar-button"
                         onClick={(event) => {
                           event.stopPropagation()
-                          void baixar(arquivo.id, arquivo.name)
+                          setAberto({ treinamento: item, aplicar: true })
                         }}
                       >
-                        {arquivo.name}
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                          <rect x="4" y="5" width="16" height="15" rx="2" fill="none" stroke="currentColor" strokeWidth="2" />
+                          <path d="M8 3v4M16 3v4M4 10h16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                        </svg>
+                        Aplicar treinamento
                       </button>
-                    </li>
-                  ))}
-                </ul>
-                <button
-                  type="button"
-                  className="treinamento-aplicar-button"
-                  onClick={(event) => {
-                    event.stopPropagation()
-                    setAberto({ treinamento: item, aplicar: true })
-                  }}
-                >
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <rect x="4" y="5" width="16" height="15" rx="2" fill="none" stroke="currentColor" strokeWidth="2" />
-                    <path d="M8 3v4M16 3v4M4 10h16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                  </svg>
-                  Aplicar treinamento
-                </button>
-              </article>
-            )
-          })}
+                    ) : null}
+                  </div>
+                </article>
+              )
+            })}
+          </div>
+          {filtrados.length > 1 ? (
+            <button
+              type="button"
+              className="treinamento-rolar"
+              aria-label="Ver próximos treinamentos"
+              onClick={() => rolarRef.current?.scrollBy({ left: 300, behavior: 'smooth' })}
+            >
+              ›
+            </button>
+          ) : null}
         </div>
       ) : null}
     </div>
