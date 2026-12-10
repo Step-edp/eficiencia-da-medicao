@@ -5,7 +5,9 @@ import { writeAuditLog } from '../audit.js'
 
 const MAX_ARQUIVOS = 6
 const MAX_ATTACHMENT_CHARS = 60_000_000
+const MAX_COVER_CHARS = 8_000_000
 const EXTENSOES = /\.(pdf|ppt|pptx|pps|ppsx|pot|potx|doc|docx|xls|xlsx)$/i
+const CAPA_DATA_URL = /^data:image\/(jpeg|png|webp|gif);base64,/i
 
 type TreinamentoArquivo = {
   id: number
@@ -16,6 +18,7 @@ type TreinamentoRow = {
   id: number
   name: string
   description: string
+  cover_photo: string
   created_at: Date
   created_by_name: string | null
   created_by_registration: string | null
@@ -57,6 +60,7 @@ function mapTreinamento(row: TreinamentoRow) {
     id: row.id,
     name: row.name,
     description: row.description,
+    coverPhoto: row.cover_photo || '',
     createdAt: row.created_at.toISOString(),
     createdByName: row.created_by_name || '',
     createdByRegistration: row.created_by_registration || '',
@@ -66,7 +70,7 @@ function mapTreinamento(row: TreinamentoRow) {
 
 export async function listTreinamentos(_req: Request, res: Response) {
   const result = await query<TreinamentoRow>(
-    `SELECT t.id, t.name, t.description, t.created_at,
+    `SELECT t.id, t.name, t.description, t.cover_photo, t.created_at,
             u.name AS created_by_name,
             u.registration AS created_by_registration,
             COALESCE(
@@ -88,6 +92,7 @@ export async function listTreinamentos(_req: Request, res: Response) {
 export async function createTreinamento(req: Request, res: Response) {
   const name = typeof req.body?.name === 'string' ? req.body.name.trim() : ''
   const description = typeof req.body?.description === 'string' ? req.body.description.trim() : ''
+  const coverPhoto = typeof req.body?.coverPhoto === 'string' ? req.body.coverPhoto.trim() : ''
   const files = Array.isArray(req.body?.files) ? req.body.files : []
 
   if (!name) {
@@ -96,6 +101,10 @@ export async function createTreinamento(req: Request, res: Response) {
   }
   if (!description) {
     res.status(400).json({ error: 'Informe a descrição do treinamento.' })
+    return
+  }
+  if (!CAPA_DATA_URL.test(coverPhoto) || coverPhoto.length > MAX_COVER_CHARS) {
+    res.status(400).json({ error: 'Envie uma foto de capa em JPG, PNG ou WebP.' })
     return
   }
   if (files.length === 0) {
@@ -130,10 +139,10 @@ export async function createTreinamento(req: Request, res: Response) {
   try {
     await client.query('BEGIN')
     const created = await client.query<{ id: number; created_at: Date }>(
-      `INSERT INTO treinamentos (name, description, created_by_user_id)
-       VALUES ($1, $2, $3)
+      `INSERT INTO treinamentos (name, description, cover_photo, created_by_user_id)
+       VALUES ($1, $2, $3, $4)
        RETURNING id, created_at`,
-      [name, description, req.user?.id ?? null],
+      [name, description, coverPhoto, req.user?.id ?? null],
     )
     const treinamentoId = created.rows[0].id
     const arquivos: TreinamentoArquivo[] = []
@@ -152,6 +161,7 @@ export async function createTreinamento(req: Request, res: Response) {
       id: treinamentoId,
       name,
       description,
+      coverPhoto,
       createdAt: created.rows[0].created_at.toISOString(),
       createdByName: '',
       createdByRegistration: req.user?.registration ?? '',

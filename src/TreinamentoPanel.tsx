@@ -2,6 +2,7 @@ import { FormEvent, useCallback, useEffect, useId, useState } from 'react'
 import { api, ApiError, type TreinamentoRecord } from './api'
 import { LoginFeedback } from './LoginFeedback'
 import { readAttachmentAsDataUrl } from './readAttachmentAsDataUrl'
+import { readImageAsDataUrl } from './readImageAsDataUrl'
 
 type ArquivoSelecionado = {
   name: string
@@ -24,6 +25,7 @@ export function TreinamentoPanel() {
   const [baixandoId, setBaixandoId] = useState<number | null>(null)
   const [nome, setNome] = useState('')
   const [descricao, setDescricao] = useState('')
+  const [capa, setCapa] = useState('')
   const [arquivos, setArquivos] = useState<ArquivoSelecionado[]>([])
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
     null,
@@ -53,7 +55,25 @@ export function TreinamentoPanel() {
   const limparFormulario = () => {
     setNome('')
     setDescricao('')
+    setCapa('')
     setArquivos([])
+  }
+
+  const escolherCapa = async (arquivo: File) => {
+    setFeedback(null)
+    try {
+      const dataUrl = await readImageAsDataUrl(arquivo, {
+        maxBytes: 12_000_000,
+        maxDimension: 1600,
+        quality: 0.82,
+      })
+      setCapa(dataUrl)
+    } catch (erro) {
+      setFeedback({
+        type: 'error',
+        message: erro instanceof Error ? erro.message : 'Não foi possível ler a foto de capa.',
+      })
+    }
   }
 
   const adicionarArquivos = async (lista: FileList) => {
@@ -94,6 +114,10 @@ export function TreinamentoPanel() {
       setFeedback({ type: 'error', message: 'Informe a descrição do treinamento.' })
       return
     }
+    if (!capa) {
+      setFeedback({ type: 'error', message: 'Envie a foto de capa do treinamento.' })
+      return
+    }
     if (arquivos.length === 0) {
       setFeedback({ type: 'error', message: 'Envie pelo menos um arquivo do material.' })
       return
@@ -104,6 +128,7 @@ export function TreinamentoPanel() {
       const { treinamento } = await api.createTreinamento({
         name: nome.trim(),
         description: descricao.trim(),
+        coverPhoto: capa,
         files: arquivos,
       })
       setTreinamentos((atual) => [treinamento, ...atual])
@@ -184,6 +209,37 @@ export function TreinamentoPanel() {
             />
           </label>
           <div className="full-width">
+            <label className="secondary-button prefaturamento-importar" htmlFor={`${inputId}-capa`}>
+              Foto de capa
+            </label>
+            <input
+              id={`${inputId}-capa`}
+              className="sr-only"
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              disabled={criando}
+              onChange={(event) => {
+                const arquivo = event.target.files?.[0]
+                event.target.value = ''
+                if (arquivo) void escolherCapa(arquivo)
+              }}
+            />
+            <p className="field-hint">JPG, PNG ou WebP, com no máximo 12 MB.</p>
+            {capa ? (
+              <div className="treinamento-capa-preview">
+                <img src={capa} alt="Foto de capa do treinamento" />
+                <button
+                  type="button"
+                  className="secondary-button compact-button"
+                  disabled={criando}
+                  onClick={() => setCapa('')}
+                >
+                  Remover capa
+                </button>
+              </div>
+            ) : null}
+          </div>
+          <div className="full-width">
             <label className="secondary-button prefaturamento-importar" htmlFor={inputId}>
               Enviar material
             </label>
@@ -243,6 +299,9 @@ export function TreinamentoPanel() {
             const autor = pessoa(item.createdByName, item.createdByRegistration)
             return (
               <article key={item.id} className="software-card">
+                {item.coverPhoto ? (
+                  <img className="treinamento-capa" src={item.coverPhoto} alt="" />
+                ) : null}
                 <header className="software-card-header">
                   <h3>{item.name}</h3>
                 </header>
