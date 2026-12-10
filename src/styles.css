@@ -11068,6 +11068,24 @@ input[type='file'] {
   font-weight: 700;
 }
 
+.treinamento-edicao-capa {
+  width: 180px;
+  height: 180px;
+  object-fit: cover;
+  border-radius: 16px;
+  display: block;
+}
+
+.treinamento-historico {
+  display: grid;
+  gap: 12px;
+}
+
+.treinamento-historico h3,
+.treinamento-historico h4 {
+  margin: 0;
+}
+
 .treinamento-compartilhar-button {
   border: 1px solid rgba(244, 255, 240, 0.4);
   border-radius: 999px;

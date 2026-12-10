@@ -1,10 +1,11 @@
-import { FormEvent, MouseEvent, useEffect, useId, useState } from 'react'
+import { FormEvent, MouseEvent, useCallback, useEffect, useId, useState } from 'react'
 import QRCode from 'qrcode'
 import {
   api,
   ApiError,
   type TreinamentoEventoRecord,
   type TreinamentoRecord,
+  type TreinamentoRevisaoRecord,
 } from './api'
 import { LoginFeedback } from './LoginFeedback'
 import { readAttachmentAsDataUrl } from './readAttachmentAsDataUrl'
@@ -127,13 +128,28 @@ function QrDoEvento({ valor }: { valor: string }) {
   return <img className="treinamento-qr" src={src} alt="QR Code para check-in no treinamento" />
 }
 
+function pessoa(nome?: string, matricula?: string) {
+  if (!nome && !matricula) return ''
+  return `${nome || '—'}${matricula ? ` (${matricula})` : ''}`
+}
+
+function publicoComBolinhas(valor: string) {
+  return valor
+    .split(';')
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .join(' • ')
+}
+
 function EventoCard({
   evento,
+  podeAplicar,
   onEvento,
   onErro,
   onOk,
 }: {
   evento: TreinamentoEventoRecord
+  podeAplicar: boolean
   onEvento: (evento: TreinamentoEventoRecord) => void
   onErro: (mensagem: string) => void
   onOk: (mensagem: string) => void
@@ -234,6 +250,40 @@ function EventoCard({
           </span>
         </div>
       </header>
+
+      {podeAplicar && evento.conteudo ? (
+        <div className="treinamento-bloco">
+          <h4>Conteúdo aplicado nesta turma</h4>
+          <p>
+            <strong>{evento.conteudo.name}</strong>
+          </p>
+          <p>{evento.conteudo.description}</p>
+          {evento.conteudo.audience ? (
+            <p className="field-hint">Público sugerido · {publicoComBolinhas(evento.conteudo.audience)}</p>
+          ) : null}
+          {evento.conteudo.arquivos.length ? (
+            <ul className="treinamento-arquivos">
+              {evento.conteudo.arquivos.map((arquivo) => (
+                <li key={arquivo.id}>
+                  <button
+                    type="button"
+                    className="secondary-button"
+                    onClick={() =>
+                      void api.downloadTreinamentoArquivo(arquivo.id, arquivo.name).catch(() => {
+                        onErro('Não foi possível baixar o arquivo.')
+                      })
+                    }
+                  >
+                    {arquivo.name}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="field-hint">Esta versão não tem material anexado.</p>
+          )}
+        </div>
+      ) : null}
 
       <div className="treinamento-bloco">
         <h4>Link para inscrição</h4>
@@ -368,16 +418,295 @@ function EventoCard({
   )
 }
 
+function FormularioEdicao({
+  treinamento,
+  onSalvo,
+  onCancelar,
+  onErro,
+  onOk,
+}: {
+  treinamento: TreinamentoRecord
+  onSalvo: (treinamento: TreinamentoRecord) => void
+  onCancelar: () => void
+  onErro: (mensagem: string) => void
+  onOk: (mensagem: string) => void
+}) {
+  const inputId = useId()
+  const [nome, setNome] = useState(treinamento.name)
+  const [descricao, setDescricao] = useState(treinamento.description)
+  const [publicos, setPublicos] = useState<{ id: number; name: string }[]>([])
+  const [selecionados, setSelecionados] = useState(
+    (treinamento.audience || '')
+      .split(';')
+      .map((item) => item.trim())
+      .filter(Boolean),
+  )
+  const [outrosAberto, setOutrosAberto] = useState(false)
+  const [novoPublico, setNovoPublico] = useState('')
+  const [adicionandoPublico, setAdicionandoPublico] = useState(false)
+  const [mantidos, setMantidos] = useState(treinamento.arquivos)
+  const [novos, setNovos] = useState<{ name: string; dataUrl: string }[]>([])
+  const [capaNova, setCapaNova] = useState('')
+  const [salvando, setSalvando] = useState(false)
+
+  useEffect(() => {
+    let ativo = true
+    void api
+      .listTreinamentoPublicos()
+      .then((resposta) => {
+        if (ativo) setPublicos(resposta.publicos)
+      })
+      .catch(() => {
+        if (ativo) onErro('Não foi possível carregar os públicos sugeridos.')
+      })
+    return () => {
+      ativo = false
+    }
+    // Carrega a lista uma vez ao abrir a edição.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const nomesPublico = [
+    ...publicos.map((item) => item.name),
+    ...selecionados.filter((nomePublico) => !publicos.some((item) => item.name === nomePublico)),
+  ]
+
+  const escolherCapa = async (arquivo?: File) => {
+    if (!arquivo) return
+    try {
+      const dataUrl = await readImageAsDataUrl(arquivo, {
+        maxBytes: 12_000_000,
+        maxDimension: 1600,
+        quality: 0.82,
+      })
+      setCapaNova(dataUrl)
+    } catch (erro) {
+      onErro(erro instanceof Error ? erro.message : 'Não foi possível ler a foto de capa.')
+    }
+  }
+
+  const escolherArquivos = async (lista: File[]) => {
+    if (mantidos.length + novos.length + lista.length > 6) {
+      onErro('A versão atual aceita no máximo 6 arquivos.')
+      return
+    }
+    try {
+      const lidos = []
+      for (const arquivo of lista) {
+        const dataUrl = await readAttachmentAsDataUrl(arquivo, {
+          maxBytes: 40_000_000,
+          allowOfficeDocuments: true,
+        })
+        lidos.push({ name: arquivo.name, dataUrl })
+      }
+      setNovos((atual) => [...atual, ...lidos])
+    } catch (erro) {
+      onErro(erro instanceof Error ? erro.message : 'Não foi possível ler o arquivo.')
+    }
+  }
+
+  const adicionarPublico = async () => {
+    const nomePublico = novoPublico.trim()
+    if (!nomePublico) {
+      onErro('Informe o nome do novo público.')
+      return
+    }
+    setAdicionandoPublico(true)
+    try {
+      const { publico } = await api.createTreinamentoPublico(nomePublico)
+      setPublicos((atual) => (atual.some((item) => item.id === publico.id) ? atual : [...atual, publico]))
+      setSelecionados((atual) => (atual.includes(publico.name) ? atual : [...atual, publico.name]))
+      setNovoPublico('')
+      setOutrosAberto(false)
+    } catch (erro) {
+      onErro(erro instanceof ApiError ? erro.message : 'Não foi possível adicionar o público.')
+    } finally {
+      setAdicionandoPublico(false)
+    }
+  }
+
+  const salvar = async (event: FormEvent) => {
+    event.preventDefault()
+    if (!nome.trim() || !descricao.trim()) {
+      onErro('Informe o nome e a descrição do treinamento.')
+      return
+    }
+    if (selecionados.length === 0) {
+      onErro('Escolha ao menos um público sugerido.')
+      return
+    }
+    if (mantidos.length + novos.length === 0) {
+      onErro('Mantenha ou envie pelo menos um arquivo do material.')
+      return
+    }
+    setSalvando(true)
+    try {
+      const { treinamento: atualizado } = await api.updateTreinamento(treinamento.id, {
+        name: nome.trim(),
+        description: descricao.trim(),
+        audience: selecionados.join('; '),
+        coverPhoto: capaNova,
+        manterArquivoIds: mantidos.map((arquivo) => arquivo.id),
+        files: novos,
+      })
+      onSalvo(atualizado)
+      onOk('Treinamento atualizado. A versão anterior permanece no histórico.')
+    } catch (erro) {
+      onErro(erro instanceof ApiError ? erro.message : 'Não foi possível editar o treinamento.')
+    } finally {
+      setSalvando(false)
+    }
+  }
+
+  return (
+    <form className="material-form-grid apresentacao-form" onSubmit={(event) => void salvar(event)}>
+      <p className="field-hint full-width">
+        A alteração gera uma nova versão. O material antigo continua salvo, e as turmas já aplicadas permanecem com o
+        conteúdo daquela versão.
+      </p>
+      <label className="full-width" htmlFor={`${inputId}-nome`}>
+        Nome
+        <input id={`${inputId}-nome`} value={nome} onChange={(event) => setNome(event.target.value)} disabled={salvando} required />
+      </label>
+      <label className="full-width" htmlFor={`${inputId}-descricao`}>
+        Descrição
+        <textarea
+          id={`${inputId}-descricao`}
+          value={descricao}
+          onChange={(event) => setDescricao(event.target.value)}
+          disabled={salvando}
+          rows={4}
+          required
+        />
+      </label>
+      <div className="full-width">
+        <span className="treinamento-campo-titulo">Público sugerido</span>
+        <div className="treinamento-publicos">
+          {nomesPublico.map((nomePublico) => (
+            <button
+              key={nomePublico}
+              type="button"
+              className={selecionados.includes(nomePublico) ? 'ativo' : ''}
+              disabled={salvando}
+              onClick={() =>
+                setSelecionados((atual) =>
+                  atual.includes(nomePublico) ? atual.filter((item) => item !== nomePublico) : [...atual, nomePublico],
+                )
+              }
+            >
+              {nomePublico}
+            </button>
+          ))}
+          <button type="button" className={outrosAberto ? 'ativo' : ''} disabled={salvando} onClick={() => setOutrosAberto((aberto) => !aberto)}>
+            Outros
+          </button>
+        </div>
+        {outrosAberto ? (
+          <div className="treinamento-publico-novo">
+            <input
+              type="text"
+              value={novoPublico}
+              onChange={(event) => setNovoPublico(event.target.value)}
+              placeholder="Nome do novo público"
+              maxLength={80}
+              disabled={salvando || adicionandoPublico}
+            />
+            <button type="button" className="treinamento-upload-acao" disabled={salvando || adicionandoPublico} onClick={() => void adicionarPublico()}>
+              {adicionandoPublico ? 'Adicionando...' : 'Adicionar'}
+            </button>
+          </div>
+        ) : null}
+      </div>
+      <div className="full-width treinamento-upload">
+        <span className="treinamento-campo-titulo">Foto de capa</span>
+        <img className="treinamento-edicao-capa" src={capaNova || treinamento.coverPhoto} alt="" />
+        <label className="treinamento-upload-acao" htmlFor={`${inputId}-capa`}>
+          Trocar foto
+        </label>
+        <input
+          id={`${inputId}-capa`}
+          className="sr-only"
+          type="file"
+          accept="image/jpeg,image/png,image/webp,image/gif"
+          disabled={salvando}
+          onChange={(event) => {
+            const arquivo = event.target.files?.[0]
+            event.target.value = ''
+            void escolherCapa(arquivo)
+          }}
+        />
+      </div>
+      <div className="full-width">
+        <span className="treinamento-campo-titulo">Material desta versão</span>
+        <ul className="treinamento-arquivos">
+          {mantidos.map((arquivo) => (
+            <li key={arquivo.id}>
+              <span>{arquivo.name}</span>
+              <button
+                type="button"
+                className="secondary-button"
+                disabled={salvando}
+                onClick={() => setMantidos((atual) => atual.filter((item) => item.id !== arquivo.id))}
+              >
+                Tirar desta versão
+              </button>
+            </li>
+          ))}
+          {novos.map((arquivo) => (
+            <li key={arquivo.name}>
+              <span>{arquivo.name}</span>
+              <button
+                type="button"
+                className="secondary-button"
+                disabled={salvando}
+                onClick={() => setNovos((atual) => atual.filter((item) => item !== arquivo))}
+              >
+                Remover
+              </button>
+            </li>
+          ))}
+        </ul>
+        <label className="treinamento-upload-acao" htmlFor={`${inputId}-material`}>
+          Adicionar arquivo
+        </label>
+        <input
+          id={`${inputId}-material`}
+          className="sr-only"
+          type="file"
+          multiple
+          accept=".pdf,.ppt,.pptx,.pps,.ppsx,.pot,.potx,.pptm,.doc,.docx,.xls,.xlsx,application/pdf"
+          disabled={salvando}
+          onChange={(event) => {
+            const lista = event.target.files ? [...event.target.files] : []
+            event.target.value = ''
+            if (lista.length) void escolherArquivos(lista)
+          }}
+        />
+      </div>
+      <div className="full-width area-actions">
+        <button type="submit" className="primary-button" disabled={salvando}>
+          {salvando ? 'Salvando...' : 'Salvar alteração'}
+        </button>
+        <button type="button" className="secondary-button" disabled={salvando} onClick={onCancelar}>
+          Cancelar
+        </button>
+      </div>
+    </form>
+  )
+}
+
 export function TreinamentoAplicar({
   treinamento,
   iniciarFormulario,
   podeAplicar,
   onBack,
+  onAtualizado,
 }: {
   treinamento: TreinamentoRecord
   iniciarFormulario: boolean
   podeAplicar: boolean
   onBack: () => void
+  onAtualizado?: (treinamento: TreinamentoRecord) => void
 }) {
   const formId = useId()
   const [eventos, setEventos] = useState<TreinamentoEventoRecord[]>([])
@@ -390,6 +719,26 @@ export function TreinamentoAplicar({
   const [aplicadorNome, setAplicadorNome] = useState('')
   const [aplicadorMatricula, setAplicadorMatricula] = useState('')
   const [feedback, setFeedback] = useState<Feedback | null>(null)
+  const [atual, setAtual] = useState(treinamento)
+  const [editando, setEditando] = useState(false)
+  const [historico, setHistorico] = useState<TreinamentoRevisaoRecord[]>([])
+
+  const carregarHistorico = useCallback(() => {
+    if (!podeAplicar) return
+    void api
+      .listTreinamentoHistorico(treinamento.id)
+      .then((resposta) => setHistorico(resposta.revisoes))
+      .catch((erro) => {
+        setFeedback({
+          type: 'error',
+          message: erro instanceof ApiError ? erro.message : 'Não foi possível carregar o histórico.',
+        })
+      })
+  }, [podeAplicar, treinamento.id])
+
+  useEffect(() => {
+    carregarHistorico()
+  }, [carregarHistorico])
 
   useEffect(() => {
     let ativo = true
@@ -458,19 +807,31 @@ export function TreinamentoAplicar({
         <button type="button" className="secondary-button" onClick={onBack}>
           Voltar para a lista
         </button>
+        {podeAplicar ? (
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={() => {
+              setFeedback(null)
+              setEditando((aberto) => !aberto)
+            }}
+          >
+            {editando ? 'Fechar edição' : 'Editar treinamento'}
+          </button>
+        ) : null}
       </div>
 
       <article className="treinamento-poster-destaque">
-        {treinamento.coverPhoto ? (
-          <img className="treinamento-poster-capa" src={treinamento.coverPhoto} alt="" />
+        {atual.coverPhoto ? (
+          <img className="treinamento-poster-capa" src={atual.coverPhoto} alt="" />
         ) : null}
         <div className="treinamento-poster-corpo">
-          <h3>{treinamento.name}</h3>
-          <p>{treinamento.description}</p>
-          {treinamento.audience ? (
+          <h3>{atual.name}</h3>
+          <p>{atual.description}</p>
+          {atual.audience ? (
             <p className="treinamento-publico">
               <span className="treinamento-publico-rotulo">Público sugerido</span>
-              {treinamento.audience
+              {atual.audience
                 .split(';')
                 .map((item) => item.trim())
                 .filter(Boolean)
@@ -485,7 +846,7 @@ export function TreinamentoAplicar({
                 <p className="treinamento-turma-aviso">Nova turma aberta</p>
                 <AcoesDaTurma
                   token={aberta.shareToken}
-                  titulo={treinamento.name}
+                  titulo={atual.name}
                   inscritos={aberta.checkins.length}
                   onErro={(mensagem) => setFeedback({ type: 'error', message: mensagem })}
                 />
@@ -494,6 +855,71 @@ export function TreinamentoAplicar({
           })()}
         </div>
       </article>
+
+      {editando && podeAplicar ? (
+        <FormularioEdicao
+          treinamento={atual}
+          onCancelar={() => setEditando(false)}
+          onErro={(mensagem) => setFeedback({ type: 'error', message: mensagem })}
+          onOk={(mensagem) => setFeedback({ type: 'success', message: mensagem })}
+          onSalvo={(atualizado) => {
+            const mesclado = {
+              ...atual,
+              ...atualizado,
+              proximaTurmaData: atual.proximaTurmaData,
+              proximaTurmaHorario: atual.proximaTurmaHorario,
+              proximaTurmaToken: atual.proximaTurmaToken,
+              proximaTurmaInscritos: atual.proximaTurmaInscritos,
+            }
+            setAtual(mesclado)
+            onAtualizado?.(mesclado)
+            setEditando(false)
+            carregarHistorico()
+          }}
+        />
+      ) : null}
+
+      {podeAplicar && historico.length ? (
+        <section className="treinamento-historico">
+          <h3>Histórico de alterações</h3>
+          {historico.map((revisao) => {
+            const autor = pessoa(revisao.createdByName, revisao.createdByRegistration)
+            return (
+              <article key={revisao.id} className="software-card">
+                <p className="software-version-line">
+                  {new Date(revisao.createdAt).toLocaleString('pt-BR')}
+                  {autor ? ` · ${autor}` : ''}
+                </p>
+                <p className="treinamento-turma-aviso">{revisao.mudancas.join(' · ')}</p>
+                <h4>{revisao.name}</h4>
+                <p>{revisao.description}</p>
+                {revisao.audience ? (
+                  <p className="field-hint">Público sugerido · {publicoComBolinhas(revisao.audience)}</p>
+                ) : null}
+                {revisao.arquivos.length ? (
+                  <ul className="treinamento-arquivos">
+                    {revisao.arquivos.map((arquivo) => (
+                      <li key={arquivo.id}>
+                        <button
+                          type="button"
+                          className="secondary-button"
+                          onClick={() =>
+                            void api.downloadTreinamentoArquivo(arquivo.id, arquivo.name).catch(() => {
+                              setFeedback({ type: 'error', message: 'Não foi possível baixar o arquivo.' })
+                            })
+                          }
+                        >
+                          {arquivo.name}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </article>
+            )
+          })}
+        </section>
+      ) : null}
 
       {feedback ? (
         <LoginFeedback
@@ -597,6 +1023,7 @@ export function TreinamentoAplicar({
         <EventoCard
           key={evento.id}
           evento={evento}
+          podeAplicar={podeAplicar}
           onEvento={(atualizado) =>
             setEventos((lista) => lista.map((item) => (item.id === atualizado.id ? atualizado : item)))
           }

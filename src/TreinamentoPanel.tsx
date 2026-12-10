@@ -334,6 +334,16 @@ export function TreinamentoPanel({ podeAplicar = false }: { podeAplicar?: boolea
         iniciarFormulario={aberto.aplicar && podeAplicar}
         podeAplicar={podeAplicar}
         onBack={() => setAberto(null)}
+        onAtualizado={(atualizado) => {
+          setTreinamentos((lista) =>
+            lista.map((item) => (item.id === atualizado.id ? { ...item, ...atualizado } : item)),
+          )
+          setAberto((abertoAtual) =>
+            abertoAtual && abertoAtual.treinamento.id === atualizado.id
+              ? { ...abertoAtual, treinamento: { ...abertoAtual.treinamento, ...atualizado } }
+              : abertoAtual,
+          )
+        }}
       />
     )
   }

@@ -14,7 +14,12 @@ import { materialRoutes } from './routes/materials.js'
 import { meterModelRoutes, createMeterModel, updateMeterModel } from './routes/meter-models.js'
 import { presentationRoutes, createPresentation } from './routes/presentations.js'
 import { softwareRoutes, createSoftware } from './routes/softwares.js'
-import { createTreinamento, createTreinamentoPublico, treinamentoRoutes } from './routes/treinamentos.js'
+import {
+  createTreinamento,
+  createTreinamentoPublico,
+  treinamentoRoutes,
+  updateTreinamento,
+} from './routes/treinamentos.js'
 import {
   addTreinamentoEvidencias,
   addTreinamentoPresenca,
@@ -338,6 +343,13 @@ async function start() {
     rejectLabMedicaoViewOnlyMutations,
     createTreinamento,
   )
+  app.put(
+    '/api/treinamentos/:treinamentoId',
+    requireAuth,
+    rejectLabMedicaoViewOnlyMutations,
+    updateTreinamento,
+  )
+  app.get('/api/treinamentos/:treinamentoId/historico', ...wrap(treinamentoRoutes.historico))
   app.get('/api/treinamentos/arquivos/:arquivoId', ...wrap(treinamentoRoutes.download))
   app.get('/api/treinamentos/:treinamentoId/eventos', ...wrap(treinamentoEventoRoutes.list))
   app.post(

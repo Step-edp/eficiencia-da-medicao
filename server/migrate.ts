@@ -1001,6 +1001,66 @@ export async function migrate() {
       ON treinamento_evento_checkins (evento_id, lower(matricula))
   `)
   await query(`
+    CREATE TABLE IF NOT EXISTS treinamento_revisoes (
+      id SERIAL PRIMARY KEY,
+      treinamento_id INTEGER NOT NULL REFERENCES treinamentos(id) ON DELETE CASCADE,
+      name TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      audience TEXT NOT NULL DEFAULT '',
+      cover_photo TEXT NOT NULL DEFAULT '',
+      created_by_user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `)
+  await query(`
+    CREATE INDEX IF NOT EXISTS idx_treinamento_revisoes_treinamento
+      ON treinamento_revisoes (treinamento_id, created_at DESC, id DESC)
+  `)
+  await query(`
+    CREATE TABLE IF NOT EXISTS treinamento_revisao_arquivos (
+      revisao_id INTEGER NOT NULL REFERENCES treinamento_revisoes(id) ON DELETE CASCADE,
+      arquivo_id INTEGER NOT NULL REFERENCES treinamento_arquivos(id) ON DELETE CASCADE,
+      PRIMARY KEY (revisao_id, arquivo_id)
+    )
+  `)
+  await query(`
+    ALTER TABLE treinamento_eventos
+      ADD COLUMN IF NOT EXISTS revisao_id INTEGER REFERENCES treinamento_revisoes(id) ON DELETE SET NULL
+  `)
+  await query(`
+    INSERT INTO treinamento_revisoes (
+      treinamento_id, name, description, audience, cover_photo, created_by_user_id, created_at
+    )
+    SELECT t.id, t.name, t.description, t.audience, t.cover_photo, t.created_by_user_id, t.created_at
+    FROM treinamentos t
+    WHERE NOT EXISTS (
+      SELECT 1 FROM treinamento_revisoes r WHERE r.treinamento_id = t.id
+    )
+  `)
+  await query(`
+    INSERT INTO treinamento_revisao_arquivos (revisao_id, arquivo_id)
+    SELECT r.id, a.id
+    FROM treinamento_arquivos a
+    JOIN treinamento_revisoes r ON r.treinamento_id = a.treinamento_id
+    WHERE (
+      SELECT count(*) FROM treinamento_revisoes r2 WHERE r2.treinamento_id = a.treinamento_id
+    ) = 1
+      AND NOT EXISTS (
+        SELECT 1 FROM treinamento_revisao_arquivos ra WHERE ra.arquivo_id = a.id
+      )
+  `)
+  await query(`
+    UPDATE treinamento_eventos e
+    SET revisao_id = (
+      SELECT r.id
+      FROM treinamento_revisoes r
+      WHERE r.treinamento_id = e.treinamento_id
+      ORDER BY r.created_at ASC, r.id ASC
+      LIMIT 1
+    )
+    WHERE e.revisao_id IS NULL
+  `)
+  await query(`
     CREATE TABLE IF NOT EXISTS document_templates (
       id SERIAL PRIMARY KEY,
       name TEXT NOT NULL,

@@ -3,6 +3,7 @@ import type { Request, Response } from 'express'
 import { pool, query } from '../db.js'
 import { requireAuth } from '../auth.js'
 import { writeAuditLog } from '../audit.js'
+import { podeVerMaterial } from './treinamentos.js'
 
 const MAX_EVIDENCIAS = 12
 const MAX_PRESENCAS = 6
@@ -31,6 +32,7 @@ type EventoRow = {
   aplicador_nome: string
   aplicador_matricula: string
   share_token: string
+  revisao_id: number | null
   created_at: Date
 }
 
@@ -152,6 +154,7 @@ async function montarEventos(rows: EventoRow[]) {
     aplicadorNome: row.aplicador_nome,
     aplicadorMatricula: row.aplicador_matricula,
     shareToken: row.share_token,
+    revisaoId: row.revisao_id,
     createdAt: row.created_at.toISOString(),
     evidencias: fotos.get(row.id) ?? [],
     presencas: listas.get(row.id) ?? [],
@@ -168,8 +171,54 @@ async function montarEventos(rows: EventoRow[]) {
 const EVENTO_SQL = `SELECT id, treinamento_id,
             to_char(realizado_em, 'YYYY-MM-DD') AS data,
             horario, modalidade, aplicador_nome, aplicador_matricula,
-            share_token, created_at
+            share_token, revisao_id, created_at
      FROM treinamento_eventos`
+
+async function anexarConteudo(req: Request, eventos: Awaited<ReturnType<typeof montarEventos>>) {
+  if (!(await podeVerMaterial(req))) {
+    return eventos.map((evento) => ({ ...evento, conteudo: null }))
+  }
+  const ids = [...new Set(eventos.map((evento) => evento.revisaoId).filter((id): id is number => !!id))]
+  if (!ids.length) return eventos.map((evento) => ({ ...evento, conteudo: null }))
+  const revisoes = await query<{
+    id: number
+    name: string
+    description: string
+    audience: string
+    arquivos: { id: number; name: string }[] | null
+  }>(
+    `SELECT r.id, r.name, r.description, r.audience,
+            COALESCE(
+              json_agg(
+                json_build_object('id', a.id, 'name', a.attachment_name)
+                ORDER BY a.id
+              ) FILTER (WHERE a.id IS NOT NULL),
+              '[]'
+            ) AS arquivos
+     FROM treinamento_revisoes r
+     LEFT JOIN treinamento_revisao_arquivos ra ON ra.revisao_id = r.id
+     LEFT JOIN treinamento_arquivos a ON a.id = ra.arquivo_id
+     WHERE r.id = ANY($1::int[])
+     GROUP BY r.id`,
+    [ids],
+  )
+  const mapa = new Map(
+    revisoes.rows.map((row) => [
+      row.id,
+      {
+        revisaoId: row.id,
+        name: row.name,
+        description: row.description,
+        audience: row.audience || '',
+        arquivos: Array.isArray(row.arquivos) ? row.arquivos : [],
+      },
+    ]),
+  )
+  return eventos.map((evento) => ({
+    ...evento,
+    conteudo: evento.revisaoId ? (mapa.get(evento.revisaoId) ?? null) : null,
+  }))
+}
 
 export async function listTreinamentoEventos(req: Request, res: Response) {
   const treinamentoId = inteiro(req.params.treinamentoId)
@@ -183,7 +232,7 @@ export async function listTreinamentoEventos(req: Request, res: Response) {
      ORDER BY realizado_em DESC, horario DESC, id DESC`,
     [treinamentoId],
   )
-  res.json({ eventos: await montarEventos(result.rows) })
+  res.json({ eventos: await anexarConteudo(req, await montarEventos(result.rows)) })
 }
 
 export async function createTreinamentoEvento(req: Request, res: Response) {
@@ -228,17 +277,21 @@ export async function createTreinamentoEvento(req: Request, res: Response) {
   const token = crypto.randomBytes(18).toString('base64url')
   const created = await query<EventoRow>(
     `INSERT INTO treinamento_eventos (
-       treinamento_id, realizado_em, horario, modalidade,
+       treinamento_id, revisao_id, realizado_em, horario, modalidade,
        aplicador_nome, aplicador_matricula, share_token, created_by_user_id
      )
-     VALUES ($1, $2::date, $3, $4, $5, $6, $7, $8)
+     VALUES (
+       $1,
+       (SELECT id FROM treinamento_revisoes WHERE treinamento_id = $1 ORDER BY created_at DESC, id DESC LIMIT 1),
+       $2::date, $3, $4, $5, $6, $7, $8
+     )
      RETURNING id, treinamento_id,
                to_char(realizado_em, 'YYYY-MM-DD') AS data,
                horario, modalidade, aplicador_nome, aplicador_matricula,
-               share_token, created_at`,
+               share_token, revisao_id, created_at`,
     [treinamentoId, data, horario, modalidade, aplicadorNome, aplicadorMatricula, token, req.user?.id ?? null],
   )
-  const evento = (await montarEventos(created.rows))[0]
+  const evento = (await anexarConteudo(req, await montarEventos(created.rows)))[0]
 
   await writeAuditLog(req, {
     action: 'create',
@@ -309,7 +362,7 @@ async function anexar(
   }
 
   const completo = await query<EventoRow>(`${EVENTO_SQL} WHERE id = $1`, [eventoId])
-  res.status(201).json({ evento: (await montarEventos(completo.rows))[0] })
+  res.status(201).json({ evento: (await anexarConteudo(req, await montarEventos(completo.rows)))[0] })
 }
 
 export function addTreinamentoEvidencias(req: Request, res: Response) {

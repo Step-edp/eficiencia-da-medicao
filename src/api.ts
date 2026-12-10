@@ -365,6 +365,26 @@ export type TreinamentoCheckinRecord = {
   createdAt: string
 }
 
+export type TreinamentoConteudoRecord = {
+  revisaoId: number
+  name: string
+  description: string
+  audience: string
+  arquivos: TreinamentoArquivoRecord[]
+}
+
+export type TreinamentoRevisaoRecord = {
+  id: number
+  name: string
+  description: string
+  audience: string
+  createdAt: string
+  createdByName: string
+  createdByRegistration: string
+  arquivos: TreinamentoArquivoRecord[]
+  mudancas: string[]
+}
+
 export type TreinamentoEventoRecord = {
   id: number
   treinamentoId: number
@@ -374,10 +394,12 @@ export type TreinamentoEventoRecord = {
   aplicadorNome: string
   aplicadorMatricula: string
   shareToken: string
+  revisaoId?: number | null
   createdAt: string
   evidencias: TreinamentoEventoArquivo[]
   presencas: TreinamentoEventoArquivo[]
   checkins: TreinamentoCheckinRecord[]
+  conteudo?: TreinamentoConteudoRecord | null
 }
 
 export type TreinamentoRecord = {
@@ -1784,6 +1806,24 @@ export const api = {
       body: JSON.stringify(payload),
       timeoutMs: 180_000,
     }),
+  updateTreinamento: (
+    id: number,
+    payload: {
+      name: string
+      description: string
+      audience: string
+      coverPhoto?: string
+      manterArquivoIds: number[]
+      files: { name: string; dataUrl: string }[]
+    },
+  ) =>
+    request<{ treinamento: TreinamentoRecord }>(`/api/treinamentos/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+      timeoutMs: 180_000,
+    }),
+  listTreinamentoHistorico: (id: number) =>
+    request<{ revisoes: TreinamentoRevisaoRecord[] }>(`/api/treinamentos/${id}/historico`),
   downloadTreinamentoArquivo: async (id: number, filename: string) => {
     const response = await fetch(`/api/treinamentos/arquivos/${id}`, { credentials: 'include' })
     if (!response.ok) {
