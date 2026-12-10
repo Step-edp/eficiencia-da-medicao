@@ -406,7 +406,14 @@ export function TreinamentoAplicar({
         <h3>{treinamento.name}</h3>
         <p>{treinamento.description}</p>
         {treinamento.audience ? (
-          <p className="treinamento-publico">Público sugerido: {treinamento.audience}</p>
+          <p className="treinamento-publico">
+            <span className="treinamento-publico-rotulo">Público sugerido</span>
+            {treinamento.audience
+              .split(';')
+              .map((item) => item.trim())
+              .filter(Boolean)
+              .join(' • ')}
+          </p>
         ) : null}
       </article>
 

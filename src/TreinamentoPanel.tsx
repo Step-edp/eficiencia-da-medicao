@@ -22,6 +22,14 @@ function normalizar(texto: string) {
   return texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 }
 
+function publicoComBolinhas(valor: string) {
+  return valor
+    .split(';')
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .join(' • ')
+}
+
 function limitarPosicao(valor: number) {
   return Math.min(100, Math.max(0, valor))
 }
@@ -462,7 +470,8 @@ export function TreinamentoPanel() {
                   </div>
                   <div className="treinamento-capa-legenda">
                     <strong>{nome.trim() || 'Nome do treinamento'}</strong>
-                    <span>{publicosSelecionados.join('; ') || 'Público sugerido'}</span>
+                    <span className="treinamento-publico-rotulo">Público sugerido</span>
+                    <span>{publicosSelecionados.join(' • ') || 'Nenhum público escolhido'}</span>
                   </div>
                 </div>
                 <div className="treinamento-upload-acoes">
@@ -636,7 +645,10 @@ export function TreinamentoPanel() {
                 </header>
                 <p>{item.description}</p>
                 {item.audience ? (
-                  <p className="treinamento-publico">Público sugerido: {item.audience}</p>
+                  <p className="treinamento-publico">
+                    <span className="treinamento-publico-rotulo">Público sugerido</span>
+                    {publicoComBolinhas(item.audience)}
+                  </p>
                 ) : null}
                 <p className="software-version-line">
                   {new Date(item.createdAt).toLocaleString('pt-BR')}

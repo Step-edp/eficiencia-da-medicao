@@ -11148,6 +11148,12 @@ input[type='file'] {
   font-weight: 600;
 }
 
+.treinamento-publico-rotulo {
+  display: block;
+  color: #f4fff0;
+  font-weight: 700;
+}
+
 .treinamento-publicos {
   display: flex;
   flex-wrap: wrap;
