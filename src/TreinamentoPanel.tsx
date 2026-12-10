@@ -1,4 +1,4 @@
-import { FormEvent, useCallback, useEffect, useId, useState } from 'react'
+import { FormEvent, useCallback, useEffect, useId, useMemo, useState } from 'react'
 import { api, ApiError, type TreinamentoRecord } from './api'
 import { LoginFeedback } from './LoginFeedback'
 import { readAttachmentAsDataUrl } from './readAttachmentAsDataUrl'
@@ -17,6 +17,10 @@ function pessoa(nome?: string, matricula?: string) {
   return `${nome || '—'}${matricula ? ` (${matricula})` : ''}`
 }
 
+function normalizar(texto: string) {
+  return texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+}
+
 export function TreinamentoPanel() {
   const [treinamentos, setTreinamentos] = useState<TreinamentoRecord[]>([])
   const [loading, setLoading] = useState(true)
@@ -27,6 +31,7 @@ export function TreinamentoPanel() {
   const [descricao, setDescricao] = useState('')
   const [capa, setCapa] = useState('')
   const [arquivos, setArquivos] = useState<ArquivoSelecionado[]>([])
+  const [pesquisa, setPesquisa] = useState('')
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
     null,
   )
@@ -51,6 +56,17 @@ export function TreinamentoPanel() {
   useEffect(() => {
     void carregar()
   }, [carregar])
+
+  const termo = normalizar(pesquisa.trim())
+  const filtrados = useMemo(() => {
+    if (!termo) return treinamentos
+    return treinamentos.filter((item) => {
+      const texto = normalizar(
+        [item.name, item.description, ...item.arquivos.map((arquivo) => arquivo.name)].join(' '),
+      )
+      return texto.includes(termo)
+    })
+  }, [termo, treinamentos])
 
   const limparFormulario = () => {
     setNome('')
@@ -293,9 +309,41 @@ export function TreinamentoPanel() {
         <p className="entrada-panel-empty">Nenhum treinamento cadastrado ainda.</p>
       ) : null}
 
-      {treinamentos.length ? (
+      {!loading && treinamentos.length > 0 ? (
+        <div className="consultar-toolbar">
+          <label className="consultar-search">
+            <span className="sr-only">Pesquisar treinamentos</span>
+            <span className="consultar-search-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" strokeWidth="2" />
+                <path
+                  d="M20 20l-3.5-3.5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </span>
+            <input
+              type="search"
+              value={pesquisa}
+              onChange={(event) => setPesquisa(event.target.value)}
+              placeholder="Pesquisar por nome, descrição ou arquivo"
+              autoComplete="off"
+              spellCheck={false}
+            />
+          </label>
+        </div>
+      ) : null}
+
+      {!loading && treinamentos.length > 0 && filtrados.length === 0 ? (
+        <p className="entrada-panel-empty">Nenhum treinamento encontrado para essa pesquisa.</p>
+      ) : null}
+
+      {filtrados.length ? (
         <div className="software-list">
-          {treinamentos.map((item) => {
+          {filtrados.map((item) => {
             const autor = pessoa(item.createdByName, item.createdByRegistration)
             return (
               <article key={item.id} className="software-card">
