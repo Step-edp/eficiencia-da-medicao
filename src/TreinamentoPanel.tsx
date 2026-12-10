@@ -3,6 +3,7 @@ import { api, ApiError, type TreinamentoRecord } from './api'
 import { LoginFeedback } from './LoginFeedback'
 import { readAttachmentAsDataUrl } from './readAttachmentAsDataUrl'
 import { readImageAsDataUrl } from './readImageAsDataUrl'
+import { TreinamentoAplicar } from './TreinamentoAplicar'
 
 type ArquivoSelecionado = {
   name: string
@@ -32,6 +33,9 @@ export function TreinamentoPanel() {
   const [capa, setCapa] = useState('')
   const [arquivos, setArquivos] = useState<ArquivoSelecionado[]>([])
   const [pesquisa, setPesquisa] = useState('')
+  const [aberto, setAberto] = useState<{ treinamento: TreinamentoRecord; aplicar: boolean } | null>(
+    null,
+  )
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
     null,
   )
@@ -174,6 +178,17 @@ export function TreinamentoPanel() {
     } finally {
       setBaixandoId(null)
     }
+  }
+
+  if (aberto) {
+    return (
+      <TreinamentoAplicar
+        key={aberto.treinamento.id}
+        treinamento={aberto.treinamento}
+        iniciarFormulario={aberto.aplicar}
+        onBack={() => setAberto(null)}
+      />
+    )
   }
 
   return (
@@ -346,7 +361,11 @@ export function TreinamentoPanel() {
           {filtrados.map((item) => {
             const autor = pessoa(item.createdByName, item.createdByRegistration)
             return (
-              <article key={item.id} className="software-card">
+              <article
+                key={item.id}
+                className="software-card treinamento-card"
+                onClick={() => setAberto({ treinamento: item, aplicar: false })}
+              >
                 {item.coverPhoto ? (
                   <img className="treinamento-capa" src={item.coverPhoto} alt="" />
                 ) : null}
@@ -365,13 +384,30 @@ export function TreinamentoPanel() {
                         type="button"
                         className="secondary-button"
                         disabled={baixandoId === arquivo.id}
-                        onClick={() => void baixar(arquivo.id, arquivo.name)}
+                        onClick={(event) => {
+                          event.stopPropagation()
+                          void baixar(arquivo.id, arquivo.name)
+                        }}
                       >
                         {arquivo.name}
                       </button>
                     </li>
                   ))}
                 </ul>
+                <button
+                  type="button"
+                  className="treinamento-aplicar-button"
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    setAberto({ treinamento: item, aplicar: true })
+                  }}
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="4" y="5" width="16" height="15" rx="2" fill="none" stroke="currentColor" strokeWidth="2" />
+                    <path d="M8 3v4M16 3v4M4 10h16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                  </svg>
+                  Aplicar treinamento
+                </button>
               </article>
             )
           })}

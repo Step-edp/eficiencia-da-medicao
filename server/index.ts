@@ -15,6 +15,12 @@ import { meterModelRoutes, createMeterModel, updateMeterModel } from './routes/m
 import { presentationRoutes, createPresentation } from './routes/presentations.js'
 import { softwareRoutes, createSoftware } from './routes/softwares.js'
 import { createTreinamento, treinamentoRoutes } from './routes/treinamentos.js'
+import {
+  addTreinamentoEvidencias,
+  addTreinamentoPresenca,
+  createTreinamentoEvento,
+  treinamentoEventoRoutes,
+} from './routes/treinamento-eventos.js'
 import { documentTemplateRoutes } from './routes/document-templates.js'
 import {
   standardCertificateRoutes,
@@ -326,6 +332,28 @@ async function start() {
     createTreinamento,
   )
   app.get('/api/treinamentos/arquivos/:arquivoId', ...wrap(treinamentoRoutes.download))
+  app.get('/api/treinamentos/:treinamentoId/eventos', ...wrap(treinamentoEventoRoutes.list))
+  app.post(
+    '/api/treinamentos/:treinamentoId/eventos',
+    requireAuth,
+    rejectLabMedicaoViewOnlyMutations,
+    createTreinamentoEvento,
+  )
+  app.post(
+    '/api/treinamentos/eventos/:eventoId/evidencias',
+    requireAuth,
+    rejectLabMedicaoViewOnlyMutations,
+    addTreinamentoEvidencias,
+  )
+  app.post(
+    '/api/treinamentos/eventos/:eventoId/presenca',
+    requireAuth,
+    rejectLabMedicaoViewOnlyMutations,
+    addTreinamentoPresenca,
+  )
+  app.get('/api/treinamentos/eventos/midias/:tipo/:midiaId', ...wrap(treinamentoEventoRoutes.midia))
+  app.get('/api/public/treinamento-checkin/:token', ...wrap(treinamentoEventoRoutes.publicGet))
+  app.post('/api/public/treinamento-checkin/:token', ...wrap(treinamentoEventoRoutes.publicPost))
 
   app.get('/api/document-templates', ...wrap(documentTemplateRoutes.list))
   app.post('/api/document-templates', ...wrap(documentTemplateRoutes.create))

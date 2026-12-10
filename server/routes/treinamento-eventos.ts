@@ -1,0 +1,452 @@
+import crypto from 'node:crypto'
+import type { Request, Response } from 'express'
+import { pool, query } from '../db.js'
+import { requireAuth } from '../auth.js'
+import { writeAuditLog } from '../audit.js'
+
+const MAX_EVIDENCIAS = 12
+const MAX_PRESENCAS = 6
+const MAX_IMAGEM_CHARS = 8_000_000
+const MAX_PDF_CHARS = 30_000_000
+const IMAGEM_DATA_URL = /^data:image\/(jpeg|png|webp|gif)(?:;[^,]*)?;base64,/i
+const PDF_DATA_URL = /^data:application\/pdf(?:;[^,]*)?;base64,/i
+const DATA_ISO = /^\d{4}-\d{2}-\d{2}$/
+const HORARIO = /^([01]\d|2[0-3]):[0-5]\d$/
+
+type ArquivoMeta = { id: number; name: string }
+type CheckinRow = {
+  id: number
+  evento_id: number
+  nome: string
+  matricula: string
+  whatsapp: string
+  created_at: Date
+}
+type EventoRow = {
+  id: number
+  treinamento_id: number
+  data: string
+  horario: string
+  modalidade: 'presencial' | 'online'
+  aplicador_nome: string
+  aplicador_matricula: string
+  share_token: string
+  created_at: Date
+}
+
+function inteiro(valor: unknown) {
+  const id = Number(valor)
+  return Number.isInteger(id) && id > 0 ? id : null
+}
+
+function dataValida(valor: string) {
+  if (!DATA_ISO.test(valor)) return false
+  const [ano, mes, dia] = valor.split('-').map(Number)
+  const data = new Date(ano, mes - 1, dia)
+  return data.getFullYear() === ano && data.getMonth() === mes - 1 && data.getDate() === dia
+}
+
+function arquivoDoDataUrl(dataUrl: string): { mime: string; buffer: Buffer } | null {
+  if (!dataUrl.startsWith('data:')) return null
+  const comma = dataUrl.indexOf(',')
+  if (comma < 5) return null
+  const header = dataUrl.slice(5, comma)
+  const payload = dataUrl.slice(comma + 1)
+  const mime = header.split(';')[0] || 'application/octet-stream'
+  try {
+    const buffer = header.includes(';base64')
+      ? Buffer.from(payload, 'base64')
+      : Buffer.from(decodeURIComponent(payload))
+    if (!buffer.length) return null
+    return { mime, buffer }
+  } catch {
+    return null
+  }
+}
+
+function contentDisposition(filename: string, inline: boolean) {
+  const cleaned = filename.replace(/[\r\n"]/g, '').trim() || 'arquivo'
+  const ascii = cleaned.replace(/[^\x20-\x7E]/g, '_') || 'arquivo'
+  const tipo = inline ? 'inline' : 'attachment'
+  return `${tipo}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(cleaned)}`
+}
+
+function erroUnico(error: unknown) {
+  return typeof error === 'object' && error !== null && 'code' in error && (error as { code: string }).code === '23505'
+}
+
+function lerMateriais(
+  files: unknown,
+  aceitaPdf: boolean,
+): { name: string; dataUrl: string }[] | string {
+  if (!Array.isArray(files) || files.length === 0) {
+    return 'Envie pelo menos um arquivo.'
+  }
+  const materiais: { name: string; dataUrl: string }[] = []
+  for (const item of files) {
+    const name = typeof item?.name === 'string' ? item.name.trim() : ''
+    const dataUrl = typeof item?.dataUrl === 'string' ? item.dataUrl.trim() : ''
+    const imagem = IMAGEM_DATA_URL.test(dataUrl) && dataUrl.length <= MAX_IMAGEM_CHARS
+    const pdf = aceitaPdf && PDF_DATA_URL.test(dataUrl) && dataUrl.length <= MAX_PDF_CHARS
+    if (!name || (!imagem && !pdf)) {
+      return aceitaPdf
+        ? 'A lista de presença aceita foto (JPG, PNG ou WebP) ou PDF.'
+        : 'As evidências devem ser fotos em JPG, PNG ou WebP.'
+    }
+    materiais.push({ name, dataUrl })
+  }
+  return materiais
+}
+
+async function montarEventos(rows: EventoRow[]) {
+  if (!rows.length) return []
+  const ids = rows.map((row) => row.id)
+  const [evidencias, presencas, checkins] = await Promise.all([
+    query<{ id: number; evento_id: number; attachment_name: string }>(
+      `SELECT id, evento_id, attachment_name
+       FROM treinamento_evento_evidencias
+       WHERE evento_id = ANY($1::int[])
+       ORDER BY id`,
+      [ids],
+    ),
+    query<{ id: number; evento_id: number; attachment_name: string }>(
+      `SELECT id, evento_id, attachment_name
+       FROM treinamento_evento_presencas
+       WHERE evento_id = ANY($1::int[])
+       ORDER BY id`,
+      [ids],
+    ),
+    query<CheckinRow>(
+      `SELECT id, evento_id, nome, matricula, whatsapp, created_at
+       FROM treinamento_evento_checkins
+       WHERE evento_id = ANY($1::int[])
+       ORDER BY created_at, id`,
+      [ids],
+    ),
+  ])
+
+  const porEvento = (lista: { evento_id: number; id: number; attachment_name: string }[]) => {
+    const mapa = new Map<number, ArquivoMeta[]>()
+    for (const item of lista) {
+      const atual = mapa.get(item.evento_id) ?? []
+      atual.push({ id: item.id, name: item.attachment_name })
+      mapa.set(item.evento_id, atual)
+    }
+    return mapa
+  }
+  const fotos = porEvento(evidencias.rows)
+  const listas = porEvento(presencas.rows)
+  const pessoas = new Map<number, CheckinRow[]>()
+  for (const item of checkins.rows) {
+    const atual = pessoas.get(item.evento_id) ?? []
+    atual.push(item)
+    pessoas.set(item.evento_id, atual)
+  }
+
+  return rows.map((row) => ({
+    id: row.id,
+    treinamentoId: row.treinamento_id,
+    data: row.data,
+    horario: row.horario,
+    modalidade: row.modalidade,
+    aplicadorNome: row.aplicador_nome,
+    aplicadorMatricula: row.aplicador_matricula,
+    shareToken: row.share_token,
+    createdAt: row.created_at.toISOString(),
+    evidencias: fotos.get(row.id) ?? [],
+    presencas: listas.get(row.id) ?? [],
+    checkins: (pessoas.get(row.id) ?? []).map((item) => ({
+      id: item.id,
+      nome: item.nome,
+      matricula: item.matricula,
+      whatsapp: item.whatsapp,
+      createdAt: item.created_at.toISOString(),
+    })),
+  }))
+}
+
+const EVENTO_SQL = `SELECT id, treinamento_id,
+            to_char(realizado_em, 'YYYY-MM-DD') AS data,
+            horario, modalidade, aplicador_nome, aplicador_matricula,
+            share_token, created_at
+     FROM treinamento_eventos`
+
+export async function listTreinamentoEventos(req: Request, res: Response) {
+  const treinamentoId = inteiro(req.params.treinamentoId)
+  if (!treinamentoId) {
+    res.status(400).json({ error: 'Identificador inválido.' })
+    return
+  }
+  const result = await query<EventoRow>(
+    `${EVENTO_SQL}
+     WHERE treinamento_id = $1
+     ORDER BY realizado_em DESC, horario DESC, id DESC`,
+    [treinamentoId],
+  )
+  res.json({ eventos: await montarEventos(result.rows) })
+}
+
+export async function createTreinamentoEvento(req: Request, res: Response) {
+  const treinamentoId = inteiro(req.params.treinamentoId)
+  const data = typeof req.body?.data === 'string' ? req.body.data.trim() : ''
+  const horario = typeof req.body?.horario === 'string' ? req.body.horario.trim() : ''
+  const modalidade = req.body?.modalidade === 'online' ? 'online' : req.body?.modalidade === 'presencial' ? 'presencial' : ''
+  const aplicadorNome = typeof req.body?.aplicadorNome === 'string' ? req.body.aplicadorNome.trim() : ''
+  const aplicadorMatricula = typeof req.body?.aplicadorMatricula === 'string' ? req.body.aplicadorMatricula.trim() : ''
+
+  if (!treinamentoId) {
+    res.status(400).json({ error: 'Identificador inválido.' })
+    return
+  }
+  if (!dataValida(data)) {
+    res.status(400).json({ error: 'Informe o dia do treinamento.' })
+    return
+  }
+  if (!HORARIO.test(horario)) {
+    res.status(400).json({ error: 'Informe o horário do treinamento.' })
+    return
+  }
+  if (!modalidade) {
+    res.status(400).json({ error: 'Informe se o treinamento é presencial ou online.' })
+    return
+  }
+  if (aplicadorNome.length < 3) {
+    res.status(400).json({ error: 'Informe o nome de quem aplica o treinamento.' })
+    return
+  }
+  if (!aplicadorMatricula || aplicadorMatricula.length > 40) {
+    res.status(400).json({ error: 'Informe a matrícula de quem aplica o treinamento.' })
+    return
+  }
+
+  const existe = await query<{ id: number }>(`SELECT id FROM treinamentos WHERE id = $1`, [treinamentoId])
+  if (!existe.rows[0]) {
+    res.status(404).json({ error: 'Treinamento não encontrado.' })
+    return
+  }
+
+  const token = crypto.randomBytes(18).toString('base64url')
+  const created = await query<EventoRow>(
+    `INSERT INTO treinamento_eventos (
+       treinamento_id, realizado_em, horario, modalidade,
+       aplicador_nome, aplicador_matricula, share_token, created_by_user_id
+     )
+     VALUES ($1, $2::date, $3, $4, $5, $6, $7, $8)
+     RETURNING id, treinamento_id,
+               to_char(realizado_em, 'YYYY-MM-DD') AS data,
+               horario, modalidade, aplicador_nome, aplicador_matricula,
+               share_token, created_at`,
+    [treinamentoId, data, horario, modalidade, aplicadorNome, aplicadorMatricula, token, req.user?.id ?? null],
+  )
+  const evento = (await montarEventos(created.rows))[0]
+
+  await writeAuditLog(req, {
+    action: 'create',
+    entityType: 'treinamento',
+    entityId: String(treinamentoId),
+    summary: `Aplicação de treinamento em ${data} ${horario}`,
+    newData: { data, horario, modalidade, aplicadorNome, aplicadorMatricula },
+  })
+
+  res.status(201).json({ evento })
+}
+
+async function anexar(
+  req: Request,
+  res: Response,
+  tabela: 'treinamento_evento_evidencias' | 'treinamento_evento_presencas',
+  limite: number,
+  aceitaPdf: boolean,
+) {
+  const eventoId = inteiro(req.params.eventoId)
+  if (!eventoId) {
+    res.status(400).json({ error: 'Identificador inválido.' })
+    return
+  }
+  const materiais = lerMateriais(req.body?.files, aceitaPdf)
+  if (typeof materiais === 'string') {
+    res.status(400).json({ error: materiais })
+    return
+  }
+  if (materiais.length > limite) {
+    res.status(400).json({ error: `Envie no máximo ${limite} arquivos por vez.` })
+    return
+  }
+
+  const evento = await query<{ id: number; treinamento_id: number }>(
+    `SELECT id, treinamento_id FROM treinamento_eventos WHERE id = $1`,
+    [eventoId],
+  )
+  if (!evento.rows[0]) {
+    res.status(404).json({ error: 'Aplicação de treinamento não encontrada.' })
+    return
+  }
+
+  const atual = await query<{ total: number }>(
+    `SELECT count(*)::int AS total FROM ${tabela} WHERE evento_id = $1`,
+    [eventoId],
+  )
+  if (Number(atual.rows[0]?.total ?? 0) + materiais.length > limite) {
+    res.status(400).json({ error: `Esse evento aceita no máximo ${limite} arquivos nesse campo.` })
+    return
+  }
+
+  const client = await pool.connect()
+  try {
+    await client.query('BEGIN')
+    for (const material of materiais) {
+      await client.query(
+        `INSERT INTO ${tabela} (evento_id, attachment, attachment_name) VALUES ($1, $2, $3)`,
+        [eventoId, material.dataUrl, material.name],
+      )
+    }
+    await client.query('COMMIT')
+  } catch (error) {
+    await client.query('ROLLBACK')
+    throw error
+  } finally {
+    client.release()
+  }
+
+  const completo = await query<EventoRow>(`${EVENTO_SQL} WHERE id = $1`, [eventoId])
+  res.status(201).json({ evento: (await montarEventos(completo.rows))[0] })
+}
+
+export function addTreinamentoEvidencias(req: Request, res: Response) {
+  return anexar(req, res, 'treinamento_evento_evidencias', MAX_EVIDENCIAS, false)
+}
+
+export function addTreinamentoPresenca(req: Request, res: Response) {
+  return anexar(req, res, 'treinamento_evento_presencas', MAX_PRESENCAS, true)
+}
+
+export async function downloadTreinamentoEventoMidia(req: Request, res: Response) {
+  const id = inteiro(req.params.midiaId)
+  const tipo = req.params.tipo
+  if (!id || (tipo !== 'evidencias' && tipo !== 'presenca')) {
+    res.status(400).json({ error: 'Identificador inválido.' })
+    return
+  }
+  const tabela = tipo === 'evidencias' ? 'treinamento_evento_evidencias' : 'treinamento_evento_presencas'
+  const result = await query<{ attachment: string; attachment_name: string }>(
+    `SELECT attachment, attachment_name FROM ${tabela} WHERE id = $1`,
+    [id],
+  )
+  const row = result.rows[0]
+  const arquivo = row?.attachment ? arquivoDoDataUrl(row.attachment) : null
+  if (!arquivo) {
+    res.status(404).json({ error: 'Arquivo não encontrado.' })
+    return
+  }
+  const inline = arquivo.mime.startsWith('image/')
+  res.setHeader('Content-Type', arquivo.mime)
+  res.setHeader('Content-Length', String(arquivo.buffer.length))
+  res.setHeader('Content-Disposition', contentDisposition(row.attachment_name || 'arquivo', inline))
+  res.send(arquivo.buffer)
+}
+
+export async function getPublicTreinamentoCheckin(req: Request, res: Response) {
+  const token = typeof req.params.token === 'string' ? req.params.token.trim() : ''
+  if (!token) {
+    res.status(400).json({ error: 'Link inválido.' })
+    return
+  }
+  const result = await query<{
+    treinamento_nome: string
+    data: string
+    horario: string
+    modalidade: 'presencial' | 'online'
+    aplicador_nome: string
+    aplicador_matricula: string
+  }>(
+    `SELECT t.name AS treinamento_nome,
+            to_char(e.realizado_em, 'YYYY-MM-DD') AS data,
+            e.horario, e.modalidade, e.aplicador_nome, e.aplicador_matricula
+     FROM treinamento_eventos e
+     JOIN treinamentos t ON t.id = e.treinamento_id
+     WHERE e.share_token = $1`,
+    [token],
+  )
+  const row = result.rows[0]
+  if (!row) {
+    res.status(404).json({ error: 'Este link de treinamento não está mais disponível.' })
+    return
+  }
+  res.json({
+    treinamento: row.treinamento_nome,
+    data: row.data,
+    horario: row.horario,
+    modalidade: row.modalidade,
+    aplicadorNome: row.aplicador_nome,
+    aplicadorMatricula: row.aplicador_matricula,
+  })
+}
+
+export async function postPublicTreinamentoCheckin(req: Request, res: Response) {
+  const token = typeof req.params.token === 'string' ? req.params.token.trim() : ''
+  const nome = typeof req.body?.nome === 'string' ? req.body.nome.trim().replace(/\s+/g, ' ') : ''
+  const matricula = typeof req.body?.matricula === 'string' ? req.body.matricula.trim() : ''
+  const whatsapp = typeof req.body?.whatsapp === 'string' ? req.body.whatsapp.trim() : ''
+  const termoAceito = req.body?.termoAceito === true
+
+  if (!token) {
+    res.status(400).json({ error: 'Link inválido.' })
+    return
+  }
+  if (nome.length < 5) {
+    res.status(400).json({ error: 'Informe o nome completo.' })
+    return
+  }
+  if (!matricula || matricula.length > 40) {
+    res.status(400).json({ error: 'Informe a matrícula.' })
+    return
+  }
+  if (whatsapp.length < 8 || whatsapp.length > 30) {
+    res.status(400).json({ error: 'Informe o WhatsApp com DDD.' })
+    return
+  }
+  if (!termoAceito) {
+    res.status(400).json({ error: 'Marque o termo de ciência para confirmar o check-in.' })
+    return
+  }
+
+  const evento = await query<{ id: number; treinamento_id: number }>(
+    `SELECT id, treinamento_id FROM treinamento_eventos WHERE share_token = $1`,
+    [token],
+  )
+  if (!evento.rows[0]) {
+    res.status(404).json({ error: 'Este link de treinamento não está mais disponível.' })
+    return
+  }
+
+  try {
+    await query(
+      `INSERT INTO treinamento_evento_checkins (evento_id, nome, matricula, whatsapp, termo_aceito)
+       VALUES ($1, $2, $3, $4, TRUE)`,
+      [evento.rows[0].id, nome, matricula, whatsapp],
+    )
+  } catch (error) {
+    if (erroUnico(error)) {
+      res.status(409).json({ error: 'Esta matrícula já fez check-in neste treinamento.' })
+      return
+    }
+    throw error
+  }
+
+  await writeAuditLog(req, {
+    action: 'register',
+    entityType: 'treinamento',
+    entityId: String(evento.rows[0].treinamento_id),
+    summary: `Check-in de ${nome}`,
+    newData: { nome, matricula },
+  })
+
+  res.status(201).json({ ok: true, message: 'Check-in confirmado. Sua presença foi registrada.' })
+}
+
+export const treinamentoEventoRoutes = {
+  list: [requireAuth, listTreinamentoEventos],
+  midia: [requireAuth, downloadTreinamentoEventoMidia],
+  publicGet: [getPublicTreinamentoCheckin],
+  publicPost: [postPublicTreinamentoCheckin],
+}

@@ -58,6 +58,7 @@ import { ApresentacaoPanel } from './ApresentacaoPanel'
 import { CertificadosPadroesPanel } from './CertificadosPadroesPanel'
 import { SoftwaresPanel } from './SoftwaresPanel'
 import { TreinamentoPanel } from './TreinamentoPanel'
+import { TreinamentoCheckinPage } from './TreinamentoCheckinPage'
 import { IrregularityCodesPanel } from './IrregularityCodesPanel'
 import { AnalisadoresTensaoPanel } from './AnalisadoresTensaoPanel'
 import { AlinhamentoPadroesPanel } from './AlinhamentoPadroesPanel'
@@ -130,9 +131,9 @@ const THIRD_PARTY_COMPANIES = ['BMB', 'Cosampa', 'Engelmig', 'Engeserv', 'Provid
 const AREA_OPTIONS = [...DEFAULT_AREA_OPTIONS] as const
 
 type Panel = 'login' | 'cadastro'
-type AppRoute = 'default' | 'compras-homologacao' | 'pesquisa-satisfacao'
+type AppRoute = 'default' | 'compras-homologacao' | 'pesquisa-satisfacao' | 'treinamento-checkin'
 
-function parseAppRoute(hash: string): { route: AppRoute; surveyLaudoId?: string } {
+function parseAppRoute(hash: string): { route: AppRoute; surveyLaudoId?: string; checkinToken?: string } {
   const normalized = (hash || '').trim()
   if (
     normalized === FIXED_PURCHASE_REQUEST_HASH ||
@@ -145,6 +146,11 @@ function parseAppRoute(hash: string): { route: AppRoute; surveyLaudoId?: string 
   const surveyMatch = normalized.match(/^#\/pesquisa\/([^/?#]+)/)
   if (surveyMatch?.[1]) {
     return { route: 'pesquisa-satisfacao', surveyLaudoId: surveyMatch[1] }
+  }
+
+  const checkinMatch = normalized.match(/^#\/treinamento\/checkin\/([^/?#]+)/)
+  if (checkinMatch?.[1]) {
+    return { route: 'treinamento-checkin', checkinToken: decodeURIComponent(checkinMatch[1]) }
   }
 
   return { route: 'default' }
@@ -200,6 +206,9 @@ export default function App() {
   const [surveyLaudoId, setSurveyLaudoId] = useState<string | undefined>(() =>
     parseAppRoute(window.location.hash).surveyLaudoId,
   )
+  const [checkinToken, setCheckinToken] = useState<string | undefined>(() =>
+    parseAppRoute(window.location.hash).checkinToken,
+  )
   const [bootstrapping, setBootstrapping] = useState(true)
   const [registeredUsers, setRegisteredUsers] = useState<AppUser[]>([])
   const [authenticatedUser, setAuthenticatedUser] = useState<AppUser | null>(null)
@@ -246,6 +255,7 @@ export default function App() {
       const parsedRoute = parseAppRoute(window.location.hash)
       setActiveRoute(parsedRoute.route)
       setSurveyLaudoId(parsedRoute.surveyLaudoId)
+      setCheckinToken(parsedRoute.checkinToken)
     }
 
     handleHashChange()
@@ -378,7 +388,11 @@ export default function App() {
     }
   }
 
-  if (bootstrapping && activeRoute !== 'pesquisa-satisfacao') {
+  if (
+    bootstrapping &&
+    activeRoute !== 'pesquisa-satisfacao' &&
+    activeRoute !== 'treinamento-checkin'
+  ) {
     return (
       <main className="shell">
         <section className="home-card">
@@ -390,6 +404,10 @@ export default function App() {
 
   if (activeRoute === 'pesquisa-satisfacao' && surveyLaudoId) {
     return <SatisfactionSurveyPage laudoId={surveyLaudoId} />
+  }
+
+  if (activeRoute === 'treinamento-checkin' && checkinToken) {
+    return <TreinamentoCheckinPage token={checkinToken} />
   }
 
   if (bootstrapping) {

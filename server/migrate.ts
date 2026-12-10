@@ -906,6 +906,67 @@ export async function migrate() {
       ON treinamento_arquivos (treinamento_id, id)
   `)
   await query(`
+    CREATE TABLE IF NOT EXISTS treinamento_eventos (
+      id SERIAL PRIMARY KEY,
+      treinamento_id INTEGER NOT NULL REFERENCES treinamentos(id) ON DELETE CASCADE,
+      realizado_em DATE NOT NULL,
+      horario TEXT NOT NULL,
+      modalidade TEXT NOT NULL,
+      aplicador_nome TEXT NOT NULL,
+      aplicador_matricula TEXT NOT NULL,
+      share_token TEXT NOT NULL UNIQUE,
+      created_by_user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      CONSTRAINT treinamento_eventos_modalidade_check
+        CHECK (modalidade IN ('presencial', 'online'))
+    )
+  `)
+  await query(`
+    CREATE INDEX IF NOT EXISTS idx_treinamento_eventos_treinamento
+      ON treinamento_eventos (treinamento_id, realizado_em DESC, id DESC)
+  `)
+  await query(`
+    CREATE TABLE IF NOT EXISTS treinamento_evento_evidencias (
+      id SERIAL PRIMARY KEY,
+      evento_id INTEGER NOT NULL REFERENCES treinamento_eventos(id) ON DELETE CASCADE,
+      attachment TEXT NOT NULL,
+      attachment_name TEXT NOT NULL DEFAULT '',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `)
+  await query(`
+    CREATE INDEX IF NOT EXISTS idx_treinamento_evento_evidencias
+      ON treinamento_evento_evidencias (evento_id, id)
+  `)
+  await query(`
+    CREATE TABLE IF NOT EXISTS treinamento_evento_presencas (
+      id SERIAL PRIMARY KEY,
+      evento_id INTEGER NOT NULL REFERENCES treinamento_eventos(id) ON DELETE CASCADE,
+      attachment TEXT NOT NULL,
+      attachment_name TEXT NOT NULL DEFAULT '',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `)
+  await query(`
+    CREATE INDEX IF NOT EXISTS idx_treinamento_evento_presencas
+      ON treinamento_evento_presencas (evento_id, id)
+  `)
+  await query(`
+    CREATE TABLE IF NOT EXISTS treinamento_evento_checkins (
+      id SERIAL PRIMARY KEY,
+      evento_id INTEGER NOT NULL REFERENCES treinamento_eventos(id) ON DELETE CASCADE,
+      nome TEXT NOT NULL,
+      matricula TEXT NOT NULL,
+      whatsapp TEXT NOT NULL,
+      termo_aceito BOOLEAN NOT NULL DEFAULT FALSE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `)
+  await query(`
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_treinamento_checkin_matricula
+      ON treinamento_evento_checkins (evento_id, lower(matricula))
+  `)
+  await query(`
     CREATE TABLE IF NOT EXISTS document_templates (
       id SERIAL PRIMARY KEY,
       name TEXT NOT NULL,

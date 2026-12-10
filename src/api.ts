@@ -352,6 +352,34 @@ export type TreinamentoArquivoRecord = {
   name: string
 }
 
+export type TreinamentoEventoArquivo = {
+  id: number
+  name: string
+}
+
+export type TreinamentoCheckinRecord = {
+  id: number
+  nome: string
+  matricula: string
+  whatsapp: string
+  createdAt: string
+}
+
+export type TreinamentoEventoRecord = {
+  id: number
+  treinamentoId: number
+  data: string
+  horario: string
+  modalidade: 'presencial' | 'online'
+  aplicadorNome: string
+  aplicadorMatricula: string
+  shareToken: string
+  createdAt: string
+  evidencias: TreinamentoEventoArquivo[]
+  presencas: TreinamentoEventoArquivo[]
+  checkins: TreinamentoCheckinRecord[]
+}
+
 export type TreinamentoRecord = {
   id: number
   name: string
@@ -1745,6 +1773,57 @@ export const api = {
     }),
   downloadTreinamentoArquivo: async (id: number, filename: string) => {
     const response = await fetch(`/api/treinamentos/arquivos/${id}`, { credentials: 'include' })
+    if (!response.ok) {
+      const payload = (await response.json().catch(() => ({}))) as { error?: string }
+      throw new ApiError(response.status, payload.error ?? 'Não foi possível baixar o arquivo.')
+    }
+    const blob = await response.blob()
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = filename || 'arquivo'
+    link.rel = 'noopener'
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1500)
+  },
+  listTreinamentoEventos: (treinamentoId: number) =>
+    request<{ eventos: TreinamentoEventoRecord[] }>(`/api/treinamentos/${treinamentoId}/eventos`),
+  createTreinamentoEvento: (
+    treinamentoId: number,
+    payload: {
+      data: string
+      horario: string
+      modalidade: 'presencial' | 'online'
+      aplicadorNome: string
+      aplicadorMatricula: string
+    },
+  ) =>
+    request<{ evento: TreinamentoEventoRecord }>(`/api/treinamentos/${treinamentoId}/eventos`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  addTreinamentoEvidencias: (eventoId: number, files: { name: string; dataUrl: string }[]) =>
+    request<{ evento: TreinamentoEventoRecord }>(`/api/treinamentos/eventos/${eventoId}/evidencias`, {
+      method: 'POST',
+      body: JSON.stringify({ files }),
+      timeoutMs: 180_000,
+    }),
+  addTreinamentoPresenca: (eventoId: number, files: { name: string; dataUrl: string }[]) =>
+    request<{ evento: TreinamentoEventoRecord }>(`/api/treinamentos/eventos/${eventoId}/presenca`, {
+      method: 'POST',
+      body: JSON.stringify({ files }),
+      timeoutMs: 180_000,
+    }),
+  downloadTreinamentoEventoMidia: async (
+    tipo: 'evidencias' | 'presenca',
+    id: number,
+    filename: string,
+  ) => {
+    const response = await fetch(`/api/treinamentos/eventos/midias/${tipo}/${id}`, {
+      credentials: 'include',
+    })
     if (!response.ok) {
       const payload = (await response.json().catch(() => ({}))) as { error?: string }
       throw new ApiError(response.status, payload.error ?? 'Não foi possível baixar o arquivo.')
