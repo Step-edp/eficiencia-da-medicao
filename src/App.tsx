@@ -1186,6 +1186,7 @@ function ItemIcon({ title }: { title: string }) {
     CSDs: 'building',
     Suporte: 'headset',
     Treinamentos: 'book',
+    Treinamento: 'book',
     Softwares: 'code',
     'Código de irregularidade': 'barcode',
     'Faturamento de clientes livres': 'chart',
@@ -6894,6 +6895,23 @@ function HomePanel({
       )
     }
 
+    if (selectedArea.title === 'Telemedição' && selectedTelemedicaoSection === 'Treinamento') {
+      return (
+        <main className="shell">
+          <section className="home-card area-screen-card">
+            <TopActionBar
+              onBack={() => setSelectedTelemedicaoSection(null)}
+              onHome={exitToHome}
+              onLogout={onLogout}
+            />
+            <p className="section-tag">Telemedição</p>
+            <h2>Treinamento</h2>
+            <p className="generated-password-empty">Nenhum treinamento cadastrado ainda.</p>
+          </section>
+        </main>
+      )
+    }
+
     if (selectedArea.title === 'Telemedição' && selectedTelemedicaoSection === 'Softwares') {
       return (
         <main className="shell">
@@ -7092,6 +7110,16 @@ function HomePanel({
                 <span className="item-with-icon">
                   <ItemIcon title="Softwares" />
                   <span>Softwares</span>
+                </span>
+              </button>
+              <button
+                className="measurement-item"
+                type="button"
+                onClick={() => setSelectedTelemedicaoSection('Treinamento')}
+              >
+                <span className="item-with-icon">
+                  <ItemIcon title="Treinamento" />
+                  <span>Treinamento</span>
                 </span>
               </button>
             </div>

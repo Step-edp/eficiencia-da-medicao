@@ -360,6 +360,7 @@ export const PROCESSES_BY_HOME_SUBAREA: Record<EngineerHomeSubarea, readonly str
     'Coleta de dados em tempo real',
     'Gestão de alertas',
     'Softwares',
+    'Treinamento',
   ],
 }
 
