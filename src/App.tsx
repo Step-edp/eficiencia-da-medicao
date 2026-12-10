@@ -57,6 +57,7 @@ import { PadronizarDocumentosPanel } from './PadronizarDocumentosPanel'
 import { ApresentacaoPanel } from './ApresentacaoPanel'
 import { CertificadosPadroesPanel } from './CertificadosPadroesPanel'
 import { SoftwaresPanel } from './SoftwaresPanel'
+import { TreinamentoPanel } from './TreinamentoPanel'
 import { IrregularityCodesPanel } from './IrregularityCodesPanel'
 import { AnalisadoresTensaoPanel } from './AnalisadoresTensaoPanel'
 import { AlinhamentoPadroesPanel } from './AlinhamentoPadroesPanel'
@@ -6906,7 +6907,7 @@ function HomePanel({
             />
             <p className="section-tag">Telemedição</p>
             <h2>Treinamento</h2>
-            <p className="generated-password-empty">Nenhum treinamento cadastrado ainda.</p>
+            <TreinamentoPanel />
           </section>
         </main>
       )

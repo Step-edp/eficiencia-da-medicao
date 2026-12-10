@@ -1,0 +1,275 @@
+import { FormEvent, useCallback, useEffect, useId, useState } from 'react'
+import { api, ApiError, type TreinamentoRecord } from './api'
+import { LoginFeedback } from './LoginFeedback'
+import { readAttachmentAsDataUrl } from './readAttachmentAsDataUrl'
+
+type ArquivoSelecionado = {
+  name: string
+  dataUrl: string
+}
+
+const MAX_ARQUIVOS = 6
+const MAX_BYTES = 40_000_000
+
+function pessoa(nome?: string, matricula?: string) {
+  if (!nome && !matricula) return ''
+  return `${nome || '—'}${matricula ? ` (${matricula})` : ''}`
+}
+
+export function TreinamentoPanel() {
+  const [treinamentos, setTreinamentos] = useState<TreinamentoRecord[]>([])
+  const [loading, setLoading] = useState(true)
+  const [formAberto, setFormAberto] = useState(false)
+  const [criando, setCriando] = useState(false)
+  const [baixandoId, setBaixandoId] = useState<number | null>(null)
+  const [nome, setNome] = useState('')
+  const [descricao, setDescricao] = useState('')
+  const [arquivos, setArquivos] = useState<ArquivoSelecionado[]>([])
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
+    null,
+  )
+  const inputId = useId()
+
+  const carregar = useCallback(async () => {
+    setLoading(true)
+    try {
+      const resposta = await api.listTreinamentos()
+      setTreinamentos(resposta.treinamentos)
+    } catch (erro) {
+      setTreinamentos([])
+      setFeedback({
+        type: 'error',
+        message: erro instanceof ApiError ? erro.message : 'Não foi possível carregar os treinamentos.',
+      })
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    void carregar()
+  }, [carregar])
+
+  const limparFormulario = () => {
+    setNome('')
+    setDescricao('')
+    setArquivos([])
+  }
+
+  const adicionarArquivos = async (lista: FileList) => {
+    setFeedback(null)
+    const escolhidos = [...lista]
+    if (arquivos.length + escolhidos.length > MAX_ARQUIVOS) {
+      setFeedback({
+        type: 'error',
+        message: `Envie no máximo ${MAX_ARQUIVOS} arquivos por treinamento.`,
+      })
+      return
+    }
+    try {
+      const lidos: ArquivoSelecionado[] = []
+      for (const arquivo of escolhidos) {
+        const dataUrl = await readAttachmentAsDataUrl(arquivo, {
+          maxBytes: MAX_BYTES,
+          allowOfficeDocuments: true,
+        })
+        lidos.push({ name: arquivo.name, dataUrl })
+      }
+      setArquivos((atual) => [...atual, ...lidos])
+    } catch (erro) {
+      setFeedback({
+        type: 'error',
+        message: erro instanceof Error ? erro.message : 'Não foi possível ler o arquivo.',
+      })
+    }
+  }
+
+  const criar = async (event: FormEvent) => {
+    event.preventDefault()
+    if (!nome.trim()) {
+      setFeedback({ type: 'error', message: 'Informe o nome do treinamento.' })
+      return
+    }
+    if (!descricao.trim()) {
+      setFeedback({ type: 'error', message: 'Informe a descrição do treinamento.' })
+      return
+    }
+    if (arquivos.length === 0) {
+      setFeedback({ type: 'error', message: 'Envie pelo menos um arquivo do material.' })
+      return
+    }
+    setCriando(true)
+    setFeedback(null)
+    try {
+      const { treinamento } = await api.createTreinamento({
+        name: nome.trim(),
+        description: descricao.trim(),
+        files: arquivos,
+      })
+      setTreinamentos((atual) => [treinamento, ...atual])
+      limparFormulario()
+      setFormAberto(false)
+      setFeedback({ type: 'success', message: `Treinamento "${treinamento.name}" criado.` })
+    } catch (erro) {
+      setFeedback({
+        type: 'error',
+        message: erro instanceof ApiError ? erro.message : 'Não foi possível criar o treinamento.',
+      })
+    } finally {
+      setCriando(false)
+    }
+  }
+
+  const baixar = async (id: number, nomeArquivo: string) => {
+    setBaixandoId(id)
+    setFeedback(null)
+    try {
+      await api.downloadTreinamentoArquivo(id, nomeArquivo)
+    } catch (erro) {
+      setFeedback({
+        type: 'error',
+        message: erro instanceof ApiError ? erro.message : 'Não foi possível baixar o arquivo.',
+      })
+    } finally {
+      setBaixandoId(null)
+    }
+  }
+
+  return (
+    <div className="softwares-panel">
+      <div className="area-actions right-aligned-actions">
+        <button
+          type="button"
+          className="primary-button"
+          onClick={() => {
+            setFeedback(null)
+            if (formAberto) limparFormulario()
+            setFormAberto((aberto) => !aberto)
+          }}
+        >
+          {formAberto ? 'Fechar formulário' : 'Criar treinamento'}
+        </button>
+      </div>
+
+      {feedback ? (
+        <LoginFeedback
+          type={feedback.type}
+          message={feedback.message}
+          onClose={feedback.type === 'success' ? () => setFeedback(null) : undefined}
+        />
+      ) : null}
+
+      {formAberto ? (
+        <form className="material-form-grid apresentacao-form" onSubmit={(event) => void criar(event)}>
+          <label className="full-width">
+            Nome do treinamento
+            <input
+              type="text"
+              value={nome}
+              onChange={(event) => setNome(event.target.value)}
+              placeholder="Ex.: Leitura de telemedição"
+              disabled={criando}
+              required
+            />
+          </label>
+          <label className="full-width">
+            Descrição do treinamento
+            <textarea
+              rows={4}
+              value={descricao}
+              onChange={(event) => setDescricao(event.target.value)}
+              placeholder="O que esse treinamento cobre"
+              disabled={criando}
+              required
+            />
+          </label>
+          <div className="full-width">
+            <label className="secondary-button prefaturamento-importar" htmlFor={inputId}>
+              Enviar material
+            </label>
+            <input
+              id={inputId}
+              className="sr-only"
+              type="file"
+              multiple
+              accept=".pdf,.ppt,.pptx,.pps,.ppsx,.doc,.docx,.xls,.xlsx,application/pdf"
+              disabled={criando}
+              onChange={(event) => {
+                const lista = event.target.files
+                event.target.value = ''
+                if (lista?.length) void adicionarArquivos(lista)
+              }}
+            />
+            <p className="field-hint">
+              PowerPoint, PDF, Word ou Excel. Até {MAX_ARQUIVOS} arquivos, com no máximo 40 MB cada.
+            </p>
+            {arquivos.length ? (
+              <ul className="treinamento-arquivos">
+                {arquivos.map((arquivo, indice) => (
+                  <li key={`${arquivo.name}-${indice}`} className="treinamento-arquivo-chip">
+                    <span>{arquivo.name}</span>
+                    <button
+                      type="button"
+                      className="secondary-button compact-button"
+                      disabled={criando}
+                      onClick={() =>
+                        setArquivos((atual) => atual.filter((_, posicao) => posicao !== indice))
+                      }
+                    >
+                      Remover
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+          <div className="full-width area-actions">
+            <button type="submit" className="primary-button" disabled={criando}>
+              {criando ? 'Salvando...' : 'Salvar treinamento'}
+            </button>
+          </div>
+        </form>
+      ) : null}
+
+      {loading ? <p className="entrada-panel-empty">Carregando treinamentos...</p> : null}
+
+      {!loading && treinamentos.length === 0 ? (
+        <p className="entrada-panel-empty">Nenhum treinamento cadastrado ainda.</p>
+      ) : null}
+
+      {treinamentos.length ? (
+        <div className="software-list">
+          {treinamentos.map((item) => {
+            const autor = pessoa(item.createdByName, item.createdByRegistration)
+            return (
+              <article key={item.id} className="software-card">
+                <header className="software-card-header">
+                  <h3>{item.name}</h3>
+                </header>
+                <p>{item.description}</p>
+                <p className="software-version-line">
+                  {new Date(item.createdAt).toLocaleString('pt-BR')}
+                  {autor ? ` · ${autor}` : ''}
+                </p>
+                <ul className="treinamento-arquivos">
+                  {item.arquivos.map((arquivo) => (
+                    <li key={arquivo.id}>
+                      <button
+                        type="button"
+                        className="secondary-button"
+                        disabled={baixandoId === arquivo.id}
+                        onClick={() => void baixar(arquivo.id, arquivo.name)}
+                      >
+                        {arquivo.name}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </article>
+            )
+          })}
+        </div>
+      ) : null}
+    </div>
+  )
+}

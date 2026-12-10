@@ -14,6 +14,7 @@ import { materialRoutes } from './routes/materials.js'
 import { meterModelRoutes, createMeterModel, updateMeterModel } from './routes/meter-models.js'
 import { presentationRoutes, createPresentation } from './routes/presentations.js'
 import { softwareRoutes, createSoftware } from './routes/softwares.js'
+import { createTreinamento, treinamentoRoutes } from './routes/treinamentos.js'
 import { documentTemplateRoutes } from './routes/document-templates.js'
 import {
   standardCertificateRoutes,
@@ -316,6 +317,15 @@ async function start() {
   app.post('/api/softwares/:id/download-log', ...wrap(softwareRoutes.logDownload))
   app.get('/api/softwares/:id/download', ...wrap(softwareRoutes.download))
   app.get('/api/softwares/:id/attachment', ...wrap(softwareRoutes.attachment))
+
+  app.get('/api/treinamentos', ...wrap(treinamentoRoutes.list))
+  app.post(
+    '/api/treinamentos',
+    requireAuth,
+    rejectLabMedicaoViewOnlyMutations,
+    createTreinamento,
+  )
+  app.get('/api/treinamentos/arquivos/:arquivoId', ...wrap(treinamentoRoutes.download))
 
   app.get('/api/document-templates', ...wrap(documentTemplateRoutes.list))
   app.post('/api/document-templates', ...wrap(documentTemplateRoutes.create))

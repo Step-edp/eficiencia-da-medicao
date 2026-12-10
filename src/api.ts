@@ -347,6 +347,21 @@ export type SoftwareDownloadRecord = {
   downloadedAt: string
 }
 
+export type TreinamentoArquivoRecord = {
+  id: number
+  name: string
+}
+
+export type TreinamentoRecord = {
+  id: number
+  name: string
+  description: string
+  createdAt: string
+  createdByName?: string
+  createdByRegistration?: string
+  arquivos: TreinamentoArquivoRecord[]
+}
+
 export type SoftwareRecord = {
   id: number
   name: string
@@ -1715,6 +1730,34 @@ export const api = {
     }),
   deleteDocumentTemplate: (id: number) =>
     request<{ ok: boolean }>(`/api/document-templates/${id}`, { method: 'DELETE' }),
+  listTreinamentos: () => request<{ treinamentos: TreinamentoRecord[] }>('/api/treinamentos'),
+  createTreinamento: (payload: {
+    name: string
+    description: string
+    files: { name: string; dataUrl: string }[]
+  }) =>
+    request<{ treinamento: TreinamentoRecord }>('/api/treinamentos', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+      timeoutMs: 180_000,
+    }),
+  downloadTreinamentoArquivo: async (id: number, filename: string) => {
+    const response = await fetch(`/api/treinamentos/arquivos/${id}`, { credentials: 'include' })
+    if (!response.ok) {
+      const payload = (await response.json().catch(() => ({}))) as { error?: string }
+      throw new ApiError(response.status, payload.error ?? 'Não foi possível baixar o arquivo.')
+    }
+    const blob = await response.blob()
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = filename || 'arquivo'
+    link.rel = 'noopener'
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1500)
+  },
   listSoftwares: () => request<{ softwares: SoftwareRecord[] }>('/api/softwares'),
   listSoftwareDownloads: () =>
     request<{ downloads: SoftwareDownloadRecord[] }>('/api/softwares/downloads'),

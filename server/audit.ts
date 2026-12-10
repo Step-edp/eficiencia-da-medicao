@@ -35,6 +35,7 @@ export type AuditEntityType =
   | 'analisador_tensao'
   | 'presentation'
   | 'software'
+  | 'treinamento'
   | 'standard_certificate'
   | 'iq09_run'
   | 'consolidacao_carga_cliente'

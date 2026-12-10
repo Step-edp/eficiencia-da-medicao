@@ -875,6 +875,32 @@ export async function migrate() {
       ON software_downloads (software_id, downloaded_at DESC)
   `)
   await query(`
+    CREATE TABLE IF NOT EXISTS treinamentos (
+      id SERIAL PRIMARY KEY,
+      name TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      created_by_user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `)
+  await query(`
+    CREATE INDEX IF NOT EXISTS idx_treinamentos_created_at
+      ON treinamentos (created_at DESC)
+  `)
+  await query(`
+    CREATE TABLE IF NOT EXISTS treinamento_arquivos (
+      id SERIAL PRIMARY KEY,
+      treinamento_id INTEGER NOT NULL REFERENCES treinamentos(id) ON DELETE CASCADE,
+      attachment TEXT NOT NULL,
+      attachment_name TEXT NOT NULL DEFAULT '',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `)
+  await query(`
+    CREATE INDEX IF NOT EXISTS idx_treinamento_arquivos_treinamento
+      ON treinamento_arquivos (treinamento_id, id)
+  `)
+  await query(`
     CREATE TABLE IF NOT EXISTS document_templates (
       id SERIAL PRIMARY KEY,
       name TEXT NOT NULL,

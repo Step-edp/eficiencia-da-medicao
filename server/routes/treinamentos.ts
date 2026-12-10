@@ -1,0 +1,212 @@
+import type { Request, Response } from 'express'
+import { pool, query } from '../db.js'
+import { requireAuth } from '../auth.js'
+import { writeAuditLog } from '../audit.js'
+
+const MAX_ARQUIVOS = 6
+const MAX_ATTACHMENT_CHARS = 60_000_000
+const EXTENSOES = /\.(pdf|ppt|pptx|pps|ppsx|pot|potx|doc|docx|xls|xlsx)$/i
+
+type TreinamentoArquivo = {
+  id: number
+  name: string
+}
+
+type TreinamentoRow = {
+  id: number
+  name: string
+  description: string
+  created_at: Date
+  created_by_name: string | null
+  created_by_registration: string | null
+  arquivos: TreinamentoArquivo[] | null
+}
+
+function isAllowedAttachment(dataUrl: string) {
+  if (!dataUrl.startsWith('data:')) return false
+  const comma = dataUrl.indexOf(',')
+  return comma > 5 && dataUrl.length > comma + 1
+}
+
+function arquivoDoDataUrl(dataUrl: string): { mime: string; buffer: Buffer } | null {
+  if (!dataUrl.startsWith('data:')) return null
+  const comma = dataUrl.indexOf(',')
+  if (comma < 5) return null
+  const header = dataUrl.slice(5, comma)
+  const payload = dataUrl.slice(comma + 1)
+  const mime = header.split(';')[0] || 'application/octet-stream'
+  try {
+    const buffer = header.includes(';base64')
+      ? Buffer.from(payload, 'base64')
+      : Buffer.from(decodeURIComponent(payload))
+    if (!buffer.length) return null
+    return { mime, buffer }
+  } catch {
+    return null
+  }
+}
+
+function contentDisposition(filename: string) {
+  const cleaned = filename.replace(/[\r\n"]/g, '').trim() || 'arquivo'
+  const ascii = cleaned.replace(/[^\x20-\x7E]/g, '_') || 'arquivo'
+  return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(cleaned)}`
+}
+
+function mapTreinamento(row: TreinamentoRow) {
+  return {
+    id: row.id,
+    name: row.name,
+    description: row.description,
+    createdAt: row.created_at.toISOString(),
+    createdByName: row.created_by_name || '',
+    createdByRegistration: row.created_by_registration || '',
+    arquivos: Array.isArray(row.arquivos) ? row.arquivos : [],
+  }
+}
+
+export async function listTreinamentos(_req: Request, res: Response) {
+  const result = await query<TreinamentoRow>(
+    `SELECT t.id, t.name, t.description, t.created_at,
+            u.name AS created_by_name,
+            u.registration AS created_by_registration,
+            COALESCE(
+              json_agg(
+                json_build_object('id', a.id, 'name', a.attachment_name)
+                ORDER BY a.id
+              ) FILTER (WHERE a.id IS NOT NULL),
+              '[]'
+            ) AS arquivos
+     FROM treinamentos t
+     LEFT JOIN users u ON u.id = t.created_by_user_id
+     LEFT JOIN treinamento_arquivos a ON a.treinamento_id = t.id
+     GROUP BY t.id, u.name, u.registration
+     ORDER BY t.created_at DESC, t.id DESC`,
+  )
+  res.json({ treinamentos: result.rows.map(mapTreinamento) })
+}
+
+export async function createTreinamento(req: Request, res: Response) {
+  const name = typeof req.body?.name === 'string' ? req.body.name.trim() : ''
+  const description = typeof req.body?.description === 'string' ? req.body.description.trim() : ''
+  const files = Array.isArray(req.body?.files) ? req.body.files : []
+
+  if (!name) {
+    res.status(400).json({ error: 'Informe o nome do treinamento.' })
+    return
+  }
+  if (!description) {
+    res.status(400).json({ error: 'Informe a descrição do treinamento.' })
+    return
+  }
+  if (files.length === 0) {
+    res.status(400).json({ error: 'Envie pelo menos um arquivo do material.' })
+    return
+  }
+  if (files.length > MAX_ARQUIVOS) {
+    res.status(400).json({ error: `Envie no máximo ${MAX_ARQUIVOS} arquivos.` })
+    return
+  }
+
+  const materiais: { name: string; dataUrl: string }[] = []
+  for (const item of files) {
+    const fileName = typeof item?.name === 'string' ? item.name.trim() : ''
+    const dataUrl = typeof item?.dataUrl === 'string' ? item.dataUrl.trim() : ''
+    if (!fileName || !EXTENSOES.test(fileName)) {
+      res.status(400).json({
+        error: 'Use PDF, PowerPoint, Word ou Excel.',
+      })
+      return
+    }
+    if (!isAllowedAttachment(dataUrl) || dataUrl.length > MAX_ATTACHMENT_CHARS) {
+      res.status(400).json({
+        error: `O arquivo ${fileName} não pôde ser lido ou passa de 40 MB.`,
+      })
+      return
+    }
+    materiais.push({ name: fileName, dataUrl })
+  }
+
+  const client = await pool.connect()
+  try {
+    await client.query('BEGIN')
+    const created = await client.query<{ id: number; created_at: Date }>(
+      `INSERT INTO treinamentos (name, description, created_by_user_id)
+       VALUES ($1, $2, $3)
+       RETURNING id, created_at`,
+      [name, description, req.user?.id ?? null],
+    )
+    const treinamentoId = created.rows[0].id
+    const arquivos: TreinamentoArquivo[] = []
+    for (const material of materiais) {
+      const arquivo = await client.query<{ id: number }>(
+        `INSERT INTO treinamento_arquivos (treinamento_id, attachment, attachment_name)
+         VALUES ($1, $2, $3)
+         RETURNING id`,
+        [treinamentoId, material.dataUrl, material.name],
+      )
+      arquivos.push({ id: arquivo.rows[0].id, name: material.name })
+    }
+    await client.query('COMMIT')
+
+    const treinamento = {
+      id: treinamentoId,
+      name,
+      description,
+      createdAt: created.rows[0].created_at.toISOString(),
+      createdByName: '',
+      createdByRegistration: req.user?.registration ?? '',
+      arquivos,
+    }
+
+    await writeAuditLog(req, {
+      action: 'create',
+      entityType: 'treinamento',
+      entityId: String(treinamentoId),
+      summary: `Treinamento ${name}`,
+      newData: {
+        name,
+        description,
+        arquivos: arquivos.map((arquivo) => arquivo.name),
+      },
+    })
+
+    res.status(201).json({ treinamento })
+  } catch (error) {
+    await client.query('ROLLBACK')
+    throw error
+  } finally {
+    client.release()
+  }
+}
+
+export async function downloadTreinamentoArquivo(req: Request, res: Response) {
+  const id = Number(req.params.arquivoId)
+  if (!Number.isInteger(id) || id <= 0) {
+    res.status(400).json({ error: 'Identificador inválido.' })
+    return
+  }
+
+  const result = await query<{ attachment: string; attachment_name: string }>(
+    `SELECT attachment, attachment_name
+     FROM treinamento_arquivos
+     WHERE id = $1`,
+    [id],
+  )
+  const row = result.rows[0]
+  const arquivo = row?.attachment ? arquivoDoDataUrl(row.attachment) : null
+  if (!arquivo) {
+    res.status(404).json({ error: 'Arquivo não encontrado.' })
+    return
+  }
+
+  res.setHeader('Content-Type', arquivo.mime)
+  res.setHeader('Content-Length', String(arquivo.buffer.length))
+  res.setHeader('Content-Disposition', contentDisposition(row.attachment_name || 'arquivo'))
+  res.send(arquivo.buffer)
+}
+
+export const treinamentoRoutes = {
+  list: [requireAuth, listTreinamentos],
+  create: [requireAuth, createTreinamento],
+  download: [requireAuth, downloadTreinamentoArquivo],
+}
