@@ -10974,14 +10974,12 @@ input[type='file'] {
   gap: 6px;
   padding: 28px 18px;
   border-radius: 18px;
-  border: 1.5px dashed rgba(91, 240, 0, 0.45);
-  background:
-    radial-gradient(circle at 50% 0%, rgba(91, 240, 0, 0.14), transparent 55%),
-    rgba(4, 24, 40, 0.55);
+  border: 1.5px dashed rgba(158, 183, 203, 0.35);
+  background: rgba(4, 24, 40, 0.55);
   color: var(--text-soft);
   text-align: center;
   cursor: pointer;
-  transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+  transition: border-color 0.16s ease;
 }
 
 .treinamento-drop strong {
@@ -10991,9 +10989,7 @@ input[type='file'] {
 
 .treinamento-drop.sobre,
 .treinamento-drop:hover {
-  border-color: #7dff3a;
-  box-shadow: 0 0 0 4px rgba(91, 240, 0, 0.12), 0 12px 30px rgba(91, 240, 0, 0.16);
-  transform: translateY(-1px);
+  border-color: rgba(244, 255, 240, 0.55);
 }
 
 .treinamento-drop-icone {
@@ -11003,9 +10999,8 @@ input[type='file'] {
   height: 46px;
   margin-bottom: 4px;
   border-radius: 14px;
-  color: #042033;
-  background: linear-gradient(180deg, #d8ff6a, #5bf000);
-  box-shadow: 0 0 16px rgba(91, 240, 0, 0.45);
+  color: #d7e6f2;
+  background: rgba(255, 255, 255, 0.08);
 }
 
 .treinamento-drop-icone svg {
@@ -11018,7 +11013,7 @@ input[type='file'] {
   gap: 12px;
   padding: 12px;
   border-radius: 18px;
-  border: 1px solid rgba(91, 240, 0, 0.28);
+  border: 1px solid rgba(158, 183, 203, 0.28);
   background: rgba(4, 24, 40, 0.55);
 }
 
