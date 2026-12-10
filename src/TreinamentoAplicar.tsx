@@ -399,7 +399,7 @@ export function TreinamentoAplicar({
         </button>
       </div>
 
-      <article className="software-card">
+      <article className="software-card treinamento-card">
         {treinamento.coverPhoto ? (
           <img className="treinamento-capa" src={treinamento.coverPhoto} alt="" />
         ) : null}

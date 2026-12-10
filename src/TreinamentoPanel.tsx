@@ -433,29 +433,31 @@ export function TreinamentoPanel() {
             <span className="treinamento-campo-titulo">Foto de capa</span>
             {capa ? (
               <div className="treinamento-capa-editor">
-                <div
-                  ref={quadroRef}
-                  className="treinamento-capa-quadro"
-                  onPointerDown={iniciarArraste}
-                  onPointerMove={moverArraste}
-                  onPointerUp={() => {
-                    arrasteRef.current = null
-                  }}
-                  onPointerCancel={() => {
-                    arrasteRef.current = null
-                  }}
-                >
-                  <img
-                    src={capa}
-                    alt="Prévia da capa do treinamento"
-                    draggable={false}
-                    style={{ objectPosition: `${capaPosicao.x}% ${capaPosicao.y}%` }}
-                  />
-                  <span className="treinamento-capa-dica">Arraste para posicionar</span>
-                </div>
-                <div className="treinamento-capa-legenda">
-                  <strong>{nome.trim() || 'Nome do treinamento'}</strong>
-                  <span>{publico.trim() || 'Público sugerido'}</span>
+                <div className="treinamento-capa-palco">
+                  <div
+                    ref={quadroRef}
+                    className="treinamento-capa-quadro"
+                    onPointerDown={iniciarArraste}
+                    onPointerMove={moverArraste}
+                    onPointerUp={() => {
+                      arrasteRef.current = null
+                    }}
+                    onPointerCancel={() => {
+                      arrasteRef.current = null
+                    }}
+                  >
+                    <img
+                      src={capa}
+                      alt="Prévia da capa do treinamento"
+                      draggable={false}
+                      style={{ objectPosition: `${capaPosicao.x}% ${capaPosicao.y}%` }}
+                    />
+                    <span className="treinamento-capa-dica">Arraste para posicionar</span>
+                  </div>
+                  <div className="treinamento-capa-legenda">
+                    <strong>{nome.trim() || 'Nome do treinamento'}</strong>
+                    <span>{publico.trim() || 'Público sugerido'}</span>
+                  </div>
                 </div>
                 <div className="treinamento-capa-eixos">
                   <label>
