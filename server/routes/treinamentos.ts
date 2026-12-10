@@ -106,8 +106,8 @@ export async function createTreinamento(req: Request, res: Response) {
     res.status(400).json({ error: 'Informe a descrição do treinamento.' })
     return
   }
-  if (!audience || audience.length > 240) {
-    res.status(400).json({ error: 'Informe o público do treinamento.' })
+  if (!audience || audience.length > 800) {
+    res.status(400).json({ error: 'Escolha ao menos um público sugerido.' })
     return
   }
   if (!CAPA_DATA_URL.test(coverPhoto) || coverPhoto.length > MAX_COVER_CHARS) {

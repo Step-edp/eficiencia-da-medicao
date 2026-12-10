@@ -61,7 +61,7 @@ export function TreinamentoPanel() {
   const [baixandoId, setBaixandoId] = useState<number | null>(null)
   const [nome, setNome] = useState('')
   const [descricao, setDescricao] = useState('')
-  const [publico, setPublico] = useState('')
+  const [publicosSelecionados, setPublicosSelecionados] = useState<string[]>([])
   const [publicos, setPublicos] = useState<{ id: number; name: string }[]>([])
   const [outrosAberto, setOutrosAberto] = useState(false)
   const [novoPublico, setNovoPublico] = useState('')
@@ -123,7 +123,7 @@ export function TreinamentoPanel() {
   const limparFormulario = () => {
     setNome('')
     setDescricao('')
-    setPublico('')
+    setPublicosSelecionados([])
     setOutrosAberto(false)
     setNovoPublico('')
     setCapa('')
@@ -187,12 +187,12 @@ export function TreinamentoPanel() {
       setFeedback({ type: 'error', message: 'Informe a descrição do treinamento.' })
       return
     }
-    if (!publico.trim()) {
+    if (publicosSelecionados.length === 0) {
       setFeedback({
         type: 'error',
         message: outrosAberto
-          ? 'Adicione o novo público ou escolha um da lista.'
-          : 'Escolha o público sugerido.',
+          ? 'Adicione o novo público ou escolha ao menos um da lista.'
+          : 'Escolha ao menos um público sugerido.',
       })
       return
     }
@@ -213,7 +213,7 @@ export function TreinamentoPanel() {
       const { treinamento } = await api.createTreinamento({
         name: nome.trim(),
         description: descricao.trim(),
-        audience: publico.trim(),
+        audience: publicosSelecionados.join('; '),
         coverPhoto,
         files: arquivos,
       })
@@ -257,7 +257,9 @@ export function TreinamentoPanel() {
     try {
       const { publico: criado } = await api.createTreinamentoPublico(nome)
       setPublicos((atual) => (atual.some((item) => item.id === criado.id) ? atual : [...atual, criado]))
-      setPublico(criado.name)
+      setPublicosSelecionados((atual) =>
+        atual.includes(criado.name) ? atual : [...atual, criado.name],
+      )
       setNovoPublico('')
       setOutrosAberto(false)
     } catch (erro) {
@@ -380,30 +382,34 @@ export function TreinamentoPanel() {
           </label>
           <div className="full-width">
             <span className="treinamento-campo-titulo">Público sugerido</span>
-            <div className="treinamento-publicos" role="listbox" aria-label="Público sugerido">
-              {publicos.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  className={publico === item.name && !outrosAberto ? 'ativo' : ''}
-                  disabled={criando || adicionandoPublico}
-                  onClick={() => {
-                    setPublico(item.name)
-                    setOutrosAberto(false)
-                    setNovoPublico('')
-                  }}
-                >
-                  {item.name}
-                </button>
-              ))}
+            <div className="treinamento-publicos" role="listbox" aria-label="Público sugerido" aria-multiselectable="true">
+              {publicos.map((item) => {
+                const selecionado = publicosSelecionados.includes(item.name)
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={selecionado ? 'ativo' : ''}
+                    aria-pressed={selecionado}
+                    disabled={criando || adicionandoPublico}
+                    onClick={() =>
+                      setPublicosSelecionados((atual) =>
+                        atual.includes(item.name)
+                          ? atual.filter((nome) => nome !== item.name)
+                          : [...atual, item.name],
+                      )
+                    }
+                  >
+                    {item.name}
+                  </button>
+                )
+              })}
               <button
                 type="button"
                 className={outrosAberto ? 'ativo' : ''}
+                aria-pressed={outrosAberto}
                 disabled={criando || adicionandoPublico}
-                onClick={() => {
-                  setPublico('')
-                  setOutrosAberto(true)
-                }}
+                onClick={() => setOutrosAberto((aberto) => !aberto)}
               >
                 Outros
               </button>
@@ -456,7 +462,7 @@ export function TreinamentoPanel() {
                   </div>
                   <div className="treinamento-capa-legenda">
                     <strong>{nome.trim() || 'Nome do treinamento'}</strong>
-                    <span>{publico.trim() || 'Público sugerido'}</span>
+                    <span>{publicosSelecionados.join('; ') || 'Público sugerido'}</span>
                   </div>
                 </div>
                 <div className="treinamento-upload-acoes">
