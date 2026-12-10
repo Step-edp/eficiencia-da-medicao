@@ -62,6 +62,10 @@ export function TreinamentoPanel() {
   const [nome, setNome] = useState('')
   const [descricao, setDescricao] = useState('')
   const [publico, setPublico] = useState('')
+  const [publicos, setPublicos] = useState<{ id: number; name: string }[]>([])
+  const [outrosAberto, setOutrosAberto] = useState(false)
+  const [novoPublico, setNovoPublico] = useState('')
+  const [adicionandoPublico, setAdicionandoPublico] = useState(false)
   const [capa, setCapa] = useState('')
   const [capaPosicao, setCapaPosicao] = useState({ x: 50, y: 50 })
   const [capaSobre, setCapaSobre] = useState(false)
@@ -98,6 +102,13 @@ export function TreinamentoPanel() {
     void carregar()
   }, [carregar])
 
+  useEffect(() => {
+    void api
+      .listTreinamentoPublicos()
+      .then((resposta) => setPublicos(resposta.publicos))
+      .catch(() => setPublicos([]))
+  }, [])
+
   const termo = normalizar(pesquisa.trim())
   const filtrados = useMemo(() => {
     if (!termo) return treinamentos
@@ -113,6 +124,8 @@ export function TreinamentoPanel() {
     setNome('')
     setDescricao('')
     setPublico('')
+    setOutrosAberto(false)
+    setNovoPublico('')
     setCapa('')
     setCapaPosicao({ x: 50, y: 50 })
     setArquivos([])
@@ -175,7 +188,12 @@ export function TreinamentoPanel() {
       return
     }
     if (!publico.trim()) {
-      setFeedback({ type: 'error', message: 'Informe o público do treinamento.' })
+      setFeedback({
+        type: 'error',
+        message: outrosAberto
+          ? 'Adicione o novo público ou escolha um da lista.'
+          : 'Escolha o público sugerido.',
+      })
       return
     }
     if (!capa) {
@@ -225,6 +243,30 @@ export function TreinamentoPanel() {
       })
     } finally {
       setBaixandoId(null)
+    }
+  }
+
+  const adicionarPublico = async () => {
+    const nome = novoPublico.trim()
+    if (!nome) {
+      setFeedback({ type: 'error', message: 'Informe o nome do novo público.' })
+      return
+    }
+    setAdicionandoPublico(true)
+    setFeedback(null)
+    try {
+      const { publico: criado } = await api.createTreinamentoPublico(nome)
+      setPublicos((atual) => (atual.some((item) => item.id === criado.id) ? atual : [...atual, criado]))
+      setPublico(criado.name)
+      setNovoPublico('')
+      setOutrosAberto(false)
+    } catch (erro) {
+      setFeedback({
+        type: 'error',
+        message: erro instanceof ApiError ? erro.message : 'Não foi possível adicionar o público.',
+      })
+    } finally {
+      setAdicionandoPublico(false)
     }
   }
 
@@ -336,18 +378,57 @@ export function TreinamentoPanel() {
               required
             />
           </label>
-          <label className="full-width">
-            Público
-            <input
-              type="text"
-              value={publico}
-              onChange={(event) => setPublico(event.target.value)}
-              placeholder="Ex.: Técnicos de campo e backoffice"
-              maxLength={240}
-              disabled={criando}
-              required
-            />
-          </label>
+          <div className="full-width">
+            <span className="treinamento-campo-titulo">Público sugerido</span>
+            <div className="treinamento-publicos" role="listbox" aria-label="Público sugerido">
+              {publicos.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={publico === item.name && !outrosAberto ? 'ativo' : ''}
+                  disabled={criando || adicionandoPublico}
+                  onClick={() => {
+                    setPublico(item.name)
+                    setOutrosAberto(false)
+                    setNovoPublico('')
+                  }}
+                >
+                  {item.name}
+                </button>
+              ))}
+              <button
+                type="button"
+                className={outrosAberto ? 'ativo' : ''}
+                disabled={criando || adicionandoPublico}
+                onClick={() => {
+                  setPublico('')
+                  setOutrosAberto(true)
+                }}
+              >
+                Outros
+              </button>
+            </div>
+            {outrosAberto ? (
+              <div className="treinamento-publico-novo">
+                <input
+                  type="text"
+                  value={novoPublico}
+                  onChange={(event) => setNovoPublico(event.target.value)}
+                  placeholder="Nome do novo público"
+                  maxLength={80}
+                  disabled={criando || adicionandoPublico}
+                />
+                <button
+                  type="button"
+                  className="treinamento-upload-acao"
+                  disabled={criando || adicionandoPublico}
+                  onClick={() => void adicionarPublico()}
+                >
+                  {adicionandoPublico ? 'Adicionando...' : 'Adicionar'}
+                </button>
+              </div>
+            ) : null}
+          </div>
           <div className="full-width treinamento-upload">
             <span className="treinamento-campo-titulo">Foto de capa</span>
             {capa ? (
@@ -374,7 +455,7 @@ export function TreinamentoPanel() {
                 </div>
                 <div className="treinamento-capa-legenda">
                   <strong>{nome.trim() || 'Nome do treinamento'}</strong>
-                  <span>{publico.trim() || 'Público'}</span>
+                  <span>{publico.trim() || 'Público sugerido'}</span>
                 </div>
                 <div className="treinamento-capa-eixos">
                   <label>
@@ -574,7 +655,9 @@ export function TreinamentoPanel() {
                   <h3>{item.name}</h3>
                 </header>
                 <p>{item.description}</p>
-                {item.audience ? <p className="treinamento-publico">Público: {item.audience}</p> : null}
+                {item.audience ? (
+                  <p className="treinamento-publico">Público sugerido: {item.audience}</p>
+                ) : null}
                 <p className="software-version-line">
                   {new Date(item.createdAt).toLocaleString('pt-BR')}
                   {autor ? ` · ${autor}` : ''}

@@ -405,7 +405,9 @@ export function TreinamentoAplicar({
         ) : null}
         <h3>{treinamento.name}</h3>
         <p>{treinamento.description}</p>
-        {treinamento.audience ? <p className="treinamento-publico">Público: {treinamento.audience}</p> : null}
+        {treinamento.audience ? (
+          <p className="treinamento-publico">Público sugerido: {treinamento.audience}</p>
+        ) : null}
       </article>
 
       {feedback ? (

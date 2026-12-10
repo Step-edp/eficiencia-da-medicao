@@ -11145,6 +11145,42 @@ input[type='file'] {
   font-weight: 600;
 }
 
+.treinamento-publicos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.treinamento-publicos button {
+  border: 1px solid rgba(91, 240, 0, 0.35);
+  border-radius: 999px;
+  padding: 8px 14px;
+  background: rgba(4, 24, 40, 0.45);
+  color: #f4fff0;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.treinamento-publicos button.ativo {
+  border-color: transparent;
+  color: #042033;
+  background: linear-gradient(135deg, #d8ff6a, #5bf000);
+  box-shadow: 0 0 16px rgba(91, 240, 0, 0.4);
+}
+
+.treinamento-publico-novo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.treinamento-publico-novo input {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
 .treinamento-criar-bar {
   display: flex;
   justify-content: flex-end;

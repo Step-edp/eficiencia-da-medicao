@@ -14,7 +14,7 @@ import { materialRoutes } from './routes/materials.js'
 import { meterModelRoutes, createMeterModel, updateMeterModel } from './routes/meter-models.js'
 import { presentationRoutes, createPresentation } from './routes/presentations.js'
 import { softwareRoutes, createSoftware } from './routes/softwares.js'
-import { createTreinamento, treinamentoRoutes } from './routes/treinamentos.js'
+import { createTreinamento, createTreinamentoPublico, treinamentoRoutes } from './routes/treinamentos.js'
 import {
   addTreinamentoEvidencias,
   addTreinamentoPresenca,
@@ -325,6 +325,13 @@ async function start() {
   app.get('/api/softwares/:id/attachment', ...wrap(softwareRoutes.attachment))
 
   app.get('/api/treinamentos', ...wrap(treinamentoRoutes.list))
+  app.get('/api/treinamentos/publicos', ...wrap(treinamentoRoutes.listPublicos))
+  app.post(
+    '/api/treinamentos/publicos',
+    requireAuth,
+    rejectLabMedicaoViewOnlyMutations,
+    createTreinamentoPublico,
+  )
   app.post(
     '/api/treinamentos',
     requireAuth,

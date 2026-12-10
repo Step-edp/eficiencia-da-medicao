@@ -1761,6 +1761,13 @@ export const api = {
   deleteDocumentTemplate: (id: number) =>
     request<{ ok: boolean }>(`/api/document-templates/${id}`, { method: 'DELETE' }),
   listTreinamentos: () => request<{ treinamentos: TreinamentoRecord[] }>('/api/treinamentos'),
+  listTreinamentoPublicos: () =>
+    request<{ publicos: { id: number; name: string }[] }>('/api/treinamentos/publicos'),
+  createTreinamentoPublico: (name: string) =>
+    request<{ publico: { id: number; name: string } }>('/api/treinamentos/publicos', {
+      method: 'POST',
+      body: JSON.stringify({ name }),
+    }),
   createTreinamento: (payload: {
     name: string
     description: string

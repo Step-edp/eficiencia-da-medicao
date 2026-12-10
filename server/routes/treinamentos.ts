@@ -224,8 +224,50 @@ export async function downloadTreinamentoArquivo(req: Request, res: Response) {
   res.send(arquivo.buffer)
 }
 
+export async function listTreinamentoPublicos(_req: Request, res: Response) {
+  const result = await query<{ id: number; name: string }>(
+    `SELECT id, name
+     FROM treinamento_publicos
+     ORDER BY sort_order, name`,
+  )
+  res.json({ publicos: result.rows })
+}
+
+export async function createTreinamentoPublico(req: Request, res: Response) {
+  const name = typeof req.body?.name === 'string' ? req.body.name.trim().replace(/\s+/g, ' ') : ''
+  if (!name || name.length > 80 || /^outros?$/i.test(name)) {
+    res.status(400).json({ error: 'Informe o nome do novo público.' })
+    return
+  }
+
+  const ordem = await query<{ max: number | null }>(
+    `SELECT MAX(sort_order) AS max FROM treinamento_publicos`,
+  )
+  const sortOrder = Number(ordem.rows[0]?.max ?? -1) + 1
+
+  try {
+    const created = await query<{ id: number; name: string }>(
+      `INSERT INTO treinamento_publicos (name, sort_order)
+       VALUES ($1, $2)
+       RETURNING id, name`,
+      [name, sortOrder],
+    )
+    res.status(201).json({ publico: created.rows[0] })
+  } catch (error) {
+    const pgError = error as { code?: string }
+    if (pgError.code !== '23505') throw error
+    const existing = await query<{ id: number; name: string }>(
+      `SELECT id, name FROM treinamento_publicos WHERE lower(name) = lower($1)`,
+      [name],
+    )
+    if (!existing.rows[0]) throw error
+    res.json({ publico: existing.rows[0] })
+  }
+}
+
 export const treinamentoRoutes = {
   list: [requireAuth, listTreinamentos],
   create: [requireAuth, createTreinamento],
   download: [requireAuth, downloadTreinamentoArquivo],
+  listPublicos: [requireAuth, listTreinamentoPublicos],
 }
