@@ -157,9 +157,9 @@ export function TreinamentoPanel() {
     }
   }
 
-  const adicionarArquivos = async (lista: FileList) => {
+  const adicionarArquivos = async (lista: File[]) => {
     setFeedback(null)
-    const escolhidos = [...lista]
+    const escolhidos = lista
     if (arquivos.length + escolhidos.length > MAX_ARQUIVOS) {
       setFeedback({
         type: 'error',
@@ -315,7 +315,7 @@ export function TreinamentoPanel() {
       if (imagem) void escolherCapa(imagem)
       return
     }
-    void adicionarArquivos(lista)
+    void adicionarArquivos([...lista])
   }
 
   if (aberto) {
@@ -553,12 +553,12 @@ export function TreinamentoPanel() {
               className="sr-only"
               type="file"
               multiple
-              accept=".pdf,.ppt,.pptx,.pps,.ppsx,.doc,.docx,.xls,.xlsx,application/pdf"
+              accept=".pdf,.ppt,.pptx,.pps,.ppsx,.pot,.potx,.pptm,.doc,.docx,.xls,.xlsx,application/pdf"
               disabled={criando}
               onChange={(event) => {
-                const lista = event.target.files
+                const lista = event.target.files ? [...event.target.files] : []
                 event.target.value = ''
-                if (lista?.length) void adicionarArquivos(lista)
+                if (lista.length) void adicionarArquivos(lista)
               }}
             />
             {arquivos.length ? (

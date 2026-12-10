@@ -1,4 +1,4 @@
-const OFFICE_EXTENSIONS = /\.(pdf|ppt|pptx|doc|docx|xls|xlsx|odp|odt|ods)$/i
+const OFFICE_EXTENSIONS = /\.(pdf|ppt|pptx|pps|ppsx|pot|potx|pptm|doc|docx|xls|xlsx|odp|odt|ods)$/i
 
 const OFFICE_MIME_TYPES = new Set([
   'application/pdf',

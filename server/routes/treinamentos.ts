@@ -6,7 +6,7 @@ import { writeAuditLog } from '../audit.js'
 const MAX_ARQUIVOS = 6
 const MAX_ATTACHMENT_CHARS = 60_000_000
 const MAX_COVER_CHARS = 8_000_000
-const EXTENSOES = /\.(pdf|ppt|pptx|pps|ppsx|pot|potx|doc|docx|xls|xlsx)$/i
+const EXTENSOES = /\.(pdf|ppt|pptx|pps|ppsx|pot|potx|pptm|doc|docx|xls|xlsx)$/i
 const CAPA_DATA_URL = /^data:image\/(jpeg|png|webp|gif);base64,/i
 
 type TreinamentoArquivo = {
