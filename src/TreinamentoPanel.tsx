@@ -193,16 +193,27 @@ export function TreinamentoPanel() {
 
   return (
     <div className="softwares-panel">
-      <div className="area-actions right-aligned-actions">
+      <div className="treinamento-criar-bar">
         <button
           type="button"
-          className="primary-button"
+          className="treinamento-criar-button"
           onClick={() => {
             setFeedback(null)
             if (formAberto) limparFormulario()
             setFormAberto((aberto) => !aberto)
           }}
         >
+          <span className="treinamento-criar-icone" aria-hidden="true">
+            {formAberto ? (
+              <svg viewBox="0 0 24 24">
+                <path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+              </svg>
+            ) : (
+              <svg viewBox="0 0 24 24">
+                <path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+              </svg>
+            )}
+          </span>
           {formAberto ? 'Fechar formulário' : 'Criar treinamento'}
         </button>
       </div>
