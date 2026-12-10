@@ -3,7 +3,7 @@ import { api, ApiError, type TreinamentoRecord } from './api'
 import { LoginFeedback } from './LoginFeedback'
 import { readAttachmentAsDataUrl } from './readAttachmentAsDataUrl'
 import { readImageAsDataUrl } from './readImageAsDataUrl'
-import { TreinamentoAplicar } from './TreinamentoAplicar'
+import { AcoesDaTurma, TreinamentoAplicar } from './TreinamentoAplicar'
 
 type ArquivoSelecionado = {
   name: string
@@ -20,14 +20,6 @@ function pessoa(nome?: string, matricula?: string) {
 
 function normalizar(texto: string) {
   return texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-}
-
-function textoInscritos(total: number) {
-  return total === 1 ? '1 inscrito' : `${total} inscritos`
-}
-
-function inscrever(token: string) {
-  window.location.hash = `#/treinamento/checkin/${encodeURIComponent(token)}`
 }
 
 function dataTurma(iso?: string | null) {
@@ -689,17 +681,12 @@ export function TreinamentoPanel({ podeAplicar = false }: { podeAplicar?: boolea
                     ) : null}
                     {turma ? <p className="treinamento-turma-aviso">{turma}</p> : null}
                     {item.proximaTurmaToken ? (
-                      <button
-                        type="button"
-                        className="treinamento-inscrever-button"
-                        onClick={(event) => {
-                          event.stopPropagation()
-                          inscrever(item.proximaTurmaToken || '')
-                        }}
-                      >
-                        Se inscrever
-                        <span>{textoInscritos(item.proximaTurmaInscritos ?? 0)}</span>
-                      </button>
+                      <AcoesDaTurma
+                        token={item.proximaTurmaToken}
+                        titulo={item.name}
+                        inscritos={item.proximaTurmaInscritos ?? 0}
+                        onErro={(mensagem) => setFeedback({ type: 'error', message: mensagem })}
+                      />
                     ) : null}
                     <p className="software-version-line">
                       {new Date(item.createdAt).toLocaleString('pt-BR')}

@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useId, useState } from 'react'
+import { FormEvent, MouseEvent, useEffect, useId, useState } from 'react'
 import QRCode from 'qrcode'
 import {
   api,
@@ -37,6 +37,64 @@ function hoje() {
 
 export function linkCheckin(token: string) {
   return `${window.location.origin}${window.location.pathname}#/treinamento/checkin/${encodeURIComponent(token)}`
+}
+
+export async function compartilharEvento(token: string, titulo: string) {
+  const url = linkCheckin(token)
+  if (typeof navigator.share === 'function') {
+    try {
+      await navigator.share({ title: titulo, text: titulo, url })
+      return 'shared' as const
+    } catch (erro) {
+      if (erro instanceof DOMException && erro.name === 'AbortError') return 'cancelled' as const
+    }
+  }
+  await navigator.clipboard.writeText(url)
+  return 'copied' as const
+}
+
+export function AcoesDaTurma({
+  token,
+  titulo,
+  inscritos,
+  onErro,
+}: {
+  token: string
+  titulo: string
+  inscritos: number
+  onErro?: (mensagem: string) => void
+}) {
+  const [copiado, setCopiado] = useState(false)
+
+  const compartilhar = async (event: MouseEvent<HTMLButtonElement>) => {
+    event.stopPropagation()
+    try {
+      const resultado = await compartilharEvento(token, titulo)
+      if (resultado !== 'copied') return
+      setCopiado(true)
+      window.setTimeout(() => setCopiado(false), 2000)
+    } catch {
+      onErro?.('Não foi possível compartilhar o evento.')
+    }
+  }
+
+  return (
+    <div className="treinamento-acoes" onClick={(event) => event.stopPropagation()}>
+      <button
+        type="button"
+        className="treinamento-inscrever-button"
+        onClick={() => {
+          window.location.hash = `#/treinamento/checkin/${encodeURIComponent(token)}`
+        }}
+      >
+        Se inscrever
+        <span>{inscritos === 1 ? '1 inscrito' : `${inscritos} inscritos`}</span>
+      </button>
+      <button type="button" className="treinamento-compartilhar-button" onClick={(event) => void compartilhar(event)}>
+        {copiado ? 'Link copiado' : 'Compartilhar'}
+      </button>
+    </div>
+  )
 }
 
 function ehImagem(nome: string) {
@@ -90,11 +148,12 @@ function EventoCard({
 
   const copiar = async () => {
     try {
-      await navigator.clipboard.writeText(link)
+      const resultado = await compartilharEvento(evento.shareToken, 'Inscrição no treinamento')
+      if (resultado !== 'copied') return
       setCopiado(true)
       window.setTimeout(() => setCopiado(false), 2000)
     } catch {
-      onErro('Não foi possível copiar o link. Selecione o endereço e copie manualmente.')
+      onErro('Não foi possível compartilhar o evento. Selecione o endereço e copie manualmente.')
     }
   }
 
@@ -181,7 +240,7 @@ function EventoCard({
         <div className="treinamento-link-row">
           <input type="text" readOnly value={link} onFocus={(event) => event.currentTarget.select()} />
           <button type="button" className="secondary-button" onClick={() => void copiar()}>
-            {copiado ? 'Copiado' : 'Copiar link'}
+            {copiado ? 'Link copiado' : 'Compartilhar'}
           </button>
         </div>
       </div>
@@ -421,20 +480,15 @@ export function TreinamentoAplicar({
           {(() => {
             const aberta = eventos.find((evento) => situacao(evento.data, evento.horario) === 'Programado')
             if (!aberta) return null
-            const total = aberta.checkins.length
             return (
               <>
                 <p className="treinamento-turma-aviso">Nova turma aberta</p>
-                <button
-                  type="button"
-                  className="treinamento-inscrever-button"
-                  onClick={() => {
-                    window.location.hash = `#/treinamento/checkin/${encodeURIComponent(aberta.shareToken)}`
-                  }}
-                >
-                  Se inscrever
-                  <span>{total === 1 ? '1 inscrito' : `${total} inscritos`}</span>
-                </button>
+                <AcoesDaTurma
+                  token={aberta.shareToken}
+                  titulo={treinamento.name}
+                  inscritos={aberta.checkins.length}
+                  onErro={(mensagem) => setFeedback({ type: 'error', message: mensagem })}
+                />
               </>
             )
           })()}
