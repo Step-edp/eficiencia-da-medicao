@@ -11076,7 +11076,7 @@ input[type='file'] {
 
 .treinamento-salvar-bar {
   display: flex;
-  justify-content: flex-start;
+  justify-content: center;
   margin-top: 8px;
 }
 
