@@ -11218,21 +11218,21 @@ input[type='file'] {
 }
 
 .treinamento-publicos button {
-  border: 1px solid rgba(91, 240, 0, 0.35);
+  border: 1px solid rgba(158, 183, 203, 0.28);
   border-radius: 999px;
-  padding: 8px 14px;
-  background: rgba(4, 24, 40, 0.45);
-  color: #f4fff0;
+  padding: 5px 12px;
+  background: transparent;
+  color: var(--text-soft);
   font: inherit;
-  font-weight: 700;
+  font-size: 0.86rem;
+  font-weight: 600;
   cursor: pointer;
 }
 
 .treinamento-publicos button.ativo {
-  border-color: transparent;
-  color: #042033;
-  background: linear-gradient(135deg, #d8ff6a, #5bf000);
-  box-shadow: 0 0 16px rgba(91, 240, 0, 0.4);
+  border-color: rgba(244, 255, 240, 0.55);
+  color: #f4fff0;
+  background: rgba(255, 255, 255, 0.08);
 }
 
 .treinamento-publico-novo {
