@@ -22,6 +22,14 @@ function normalizar(texto: string) {
   return texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 }
 
+function textoInscritos(total: number) {
+  return total === 1 ? '1 inscrito' : `${total} inscritos`
+}
+
+function inscrever(token: string) {
+  window.location.hash = `#/treinamento/checkin/${encodeURIComponent(token)}`
+}
+
 function dataTurma(iso?: string | null) {
   if (!iso) return ''
   const [ano, mes, dia] = iso.split('-')
@@ -680,6 +688,19 @@ export function TreinamentoPanel({ podeAplicar = false }: { podeAplicar?: boolea
                       </p>
                     ) : null}
                     {turma ? <p className="treinamento-turma-aviso">{turma}</p> : null}
+                    {item.proximaTurmaToken ? (
+                      <button
+                        type="button"
+                        className="treinamento-inscrever-button"
+                        onClick={(event) => {
+                          event.stopPropagation()
+                          inscrever(item.proximaTurmaToken || '')
+                        }}
+                      >
+                        Se inscrever
+                        <span>{textoInscritos(item.proximaTurmaInscritos ?? 0)}</span>
+                      </button>
+                    ) : null}
                     <p className="software-version-line">
                       {new Date(item.createdAt).toLocaleString('pt-BR')}
                       {autor ? ` · ${autor}` : ''}

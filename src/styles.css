@@ -11036,6 +11036,31 @@ input[type='file'] {
   font-weight: 700;
 }
 
+.treinamento-inscrever-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: fit-content;
+  max-width: 100%;
+  border: 0;
+  border-radius: 999px;
+  padding: 6px 6px 6px 14px;
+  background: #f4fff0;
+  color: #042033;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.treinamento-inscrever-button span {
+  border-radius: 999px;
+  padding: 4px 10px;
+  background: rgba(4, 32, 51, 0.1);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
 .treinamento-rolar {
   flex: 0 0 36px;
   width: 36px;

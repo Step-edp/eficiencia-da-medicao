@@ -24,8 +24,12 @@ type TreinamentoRow = {
   created_by_name: string | null
   created_by_registration: string | null
   arquivos: TreinamentoArquivo[] | null
-  proxima_turma_data: string | null
-  proxima_turma_horario: string | null
+  proxima_turma: {
+    data: string
+    horario: string
+    token: string
+    inscritos: number
+  } | null
 }
 
 function isAllowedAttachment(dataUrl: string) {
@@ -84,8 +88,10 @@ function mapTreinamento(row: TreinamentoRow) {
     createdByName: row.created_by_name || '',
     createdByRegistration: row.created_by_registration || '',
     arquivos: Array.isArray(row.arquivos) ? row.arquivos : [],
-    proximaTurmaData: row.proxima_turma_data,
-    proximaTurmaHorario: row.proxima_turma_horario,
+    proximaTurmaData: row.proxima_turma?.data ?? null,
+    proximaTurmaHorario: row.proxima_turma?.horario ?? null,
+    proximaTurmaToken: row.proxima_turma?.token ?? null,
+    proximaTurmaInscritos: Number(row.proxima_turma?.inscritos ?? 0),
   }
 }
 
@@ -102,23 +108,23 @@ export async function listTreinamentos(_req: Request, res: Response) {
               '[]'
             ) AS arquivos,
             (
-              SELECT to_char(e.realizado_em, 'YYYY-MM-DD')
+              SELECT json_build_object(
+                'data', to_char(e.realizado_em, 'YYYY-MM-DD'),
+                'horario', e.horario,
+                'token', e.share_token,
+                'inscritos', (
+                  SELECT count(*)::int
+                  FROM treinamento_evento_checkins c
+                  WHERE c.evento_id = e.id
+                )
+              )
               FROM treinamento_eventos e
               WHERE e.treinamento_id = t.id
                 AND e.horario ~ '^[0-2][0-9]:[0-5][0-9]$'
                 AND (e.realizado_em + e.horario::time) > (NOW() AT TIME ZONE 'America/Sao_Paulo')
               ORDER BY e.realizado_em, e.horario
               LIMIT 1
-            ) AS proxima_turma_data,
-            (
-              SELECT e.horario
-              FROM treinamento_eventos e
-              WHERE e.treinamento_id = t.id
-                AND e.horario ~ '^[0-2][0-9]:[0-5][0-9]$'
-                AND (e.realizado_em + e.horario::time) > (NOW() AT TIME ZONE 'America/Sao_Paulo')
-              ORDER BY e.realizado_em, e.horario
-              LIMIT 1
-            ) AS proxima_turma_horario
+            ) AS proxima_turma
      FROM treinamentos t
      LEFT JOIN users u ON u.id = t.created_by_user_id
      LEFT JOIN treinamento_arquivos a ON a.treinamento_id = t.id

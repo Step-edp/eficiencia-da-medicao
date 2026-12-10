@@ -418,9 +418,26 @@ export function TreinamentoAplicar({
                 .join(' • ')}
             </p>
           ) : null}
-          {eventos.some((evento) => situacao(evento.data, evento.horario) === 'Programado') ? (
-            <p className="treinamento-turma-aviso">Nova turma aberta</p>
-          ) : null}
+          {(() => {
+            const aberta = eventos.find((evento) => situacao(evento.data, evento.horario) === 'Programado')
+            if (!aberta) return null
+            const total = aberta.checkins.length
+            return (
+              <>
+                <p className="treinamento-turma-aviso">Nova turma aberta</p>
+                <button
+                  type="button"
+                  className="treinamento-inscrever-button"
+                  onClick={() => {
+                    window.location.hash = `#/treinamento/checkin/${encodeURIComponent(aberta.shareToken)}`
+                  }}
+                >
+                  Se inscrever
+                  <span>{total === 1 ? '1 inscrito' : `${total} inscritos`}</span>
+                </button>
+              </>
+            )
+          })()}
         </div>
       </article>
 
