@@ -9876,9 +9876,18 @@ input[type='file'] {
   width: 72px;
 }
 
+.alinhamento-posicoes-table th,
+.alinhamento-posicoes-table td {
+  padding: 6px 8px;
+}
+
 .alinhamento-posicoes-table input {
-  min-height: 40px;
-  padding: 8px 10px;
+  width: 96px;
+  max-width: 100%;
+  min-height: 0;
+  padding: 5px 8px;
+  border-radius: 8px;
+  font-size: 0.9rem;
 }
 
 .alinhamento-medicao-form {
