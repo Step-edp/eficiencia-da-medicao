@@ -9906,7 +9906,39 @@ input[type='file'] {
   margin: 0;
 }
 
-.alinhamento-escolha {
+.alinhamento-dash {
+  display: grid;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.alinhamento-dash-card {
+  padding: 14px 16px 16px;
+  border: 1px solid rgba(158, 183, 203, 0.28);
+  border-radius: 16px;
+  background: rgba(5, 26, 44, 0.4);
+}
+
+.alinhamento-dash-card h3 {
+  margin: 0 0 8px;
+}
+
+.alinhamento-dash-legenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin-top: 8px;
+  color: var(--text-soft);
+  font-size: 0.78rem;
+}
+
+.alinhamento-dash-legenda i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 50%;
+}
   display: grid;
   gap: 8px;
 }

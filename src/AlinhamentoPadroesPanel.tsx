@@ -48,8 +48,9 @@ function quantidadePosicoes(codigo: string) {
   return UMA_POSICAO.has(codigo.trim()) ? 1 : POSICOES_PADRAO
 }
 
-type Tab = 'medicoes' | 'equipamentos' | 'referencia'
+type Tab = 'medicoes' | 'equipamentos' | 'referencia' | 'dash'
 type Modo = 'medir' | 'manutencao'
+type Grandeza = 'nominal' | 'indutiva' | 'pequena'
 
 type PosicaoDraft = {
   nominal: string
@@ -129,6 +130,128 @@ function draftFromMedicao(
   }
 }
 
+const CORES_POSICAO = ['#3ec6ff', '#7dffb2', '#ffd166', '#ff8fab', '#c4b5fd', '#fb923c', '#67e8f9', '#f9a8d4', '#a3e635', '#fcd34d']
+
+function numeroMedicao(valor: string) {
+  const numero = Number(valor.replace(',', '.'))
+  return Number.isFinite(numero) ? numero : null
+}
+
+function GraficoDegradacao({
+  nome,
+  ano,
+  medicoes,
+  grandeza,
+}: {
+  nome: string
+  ano: number
+  medicoes: AlinhamentoMedicaoRecord[]
+  grandeza: Grandeza
+}) {
+  const doAno = medicoes.filter((item) => item.ano === ano && !item.emManutencao)
+  const posicoes = [...new Set(doAno.flatMap((item) => item.posicoes.map((posicao) => posicao.posicao)))].sort(
+    (a, b) => a - b,
+  )
+  const series = posicoes.map((posicao) => ({
+    posicao,
+    cor: CORES_POSICAO[(posicao - 1) % CORES_POSICAO.length],
+    valores: MESES.map((_, index) => {
+      const mes = doAno.find((item) => item.mes === index + 1)
+      const leitura = mes?.posicoes.find((item) => item.posicao === posicao)
+      return leitura ? numeroMedicao(leitura[grandeza]) : null
+    }),
+  }))
+  const numeros = series.flatMap((serie) => serie.valores.filter((valor): valor is number => valor != null))
+  if (!numeros.length) {
+    return <p className="alinhamento-legenda">Sem medição neste ano. Mês em manutenção não entra no gráfico.</p>
+  }
+
+  const width = 760
+  const height = 250
+  const pad = { left: 46, right: 16, top: 16, bottom: 28 }
+  const innerW = width - pad.left - pad.right
+  const innerH = height - pad.top - pad.bottom
+  let minimo = Math.min(0, ...numeros)
+  let maximo = Math.max(0, ...numeros)
+  if (minimo === maximo) {
+    minimo -= 0.1
+    maximo += 0.1
+  }
+  const folga = (maximo - minimo) * 0.12
+  minimo -= folga
+  maximo += folga
+  const xAt = (index: number) => pad.left + (index / (MESES.length - 1)) * innerW
+  const yAt = (valor: number) => pad.top + innerH - ((valor - minimo) / (maximo - minimo)) * innerH
+  const marcas = [maximo, (maximo + minimo) / 2, minimo]
+
+  return (
+    <>
+      <svg className="lab-bi-chart" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`Degradação de ${nome}`}>
+        {marcas.map((marca) => (
+          <g key={marca}>
+            <line x1={pad.left} x2={width - pad.right} y1={yAt(marca)} y2={yAt(marca)} stroke="rgba(158,183,203,0.25)" />
+            <text x={pad.left - 8} y={yAt(marca) + 4} fill="#9eb7cb" fontSize="11" textAnchor="end">
+              {marca.toFixed(2).replace('.', ',')}
+            </text>
+          </g>
+        ))}
+        {series.map((serie) => {
+          const grupos: Array<Array<{ index: number; valor: number }>> = []
+          let grupo: Array<{ index: number; valor: number }> = []
+          serie.valores.forEach((valor, index) => {
+            if (valor == null) {
+              if (grupo.length) grupos.push(grupo)
+              grupo = []
+            } else {
+              grupo.push({ index, valor })
+            }
+          })
+          if (grupo.length) grupos.push(grupo)
+          return (
+            <g key={serie.posicao}>
+              {grupos.map((pontos) =>
+                pontos.length > 1 ? (
+                  <polyline
+                    key={`${serie.posicao}-${pontos[0].index}`}
+                    points={pontos.map((ponto) => `${xAt(ponto.index)},${yAt(ponto.valor)}`).join(' ')}
+                    fill="none"
+                    stroke={serie.cor}
+                    strokeWidth="2.2"
+                  />
+                ) : null,
+              )}
+              {grupos.flat().map((ponto) => (
+                <circle
+                  key={`${serie.posicao}-${ponto.index}`}
+                  cx={xAt(ponto.index)}
+                  cy={yAt(ponto.valor)}
+                  r="3.2"
+                  fill={serie.cor}
+                />
+              ))}
+            </g>
+          )
+        })}
+        {MESES.map((mes, index) => (
+          <text key={mes} x={xAt(index)} y={height - 8} fill="#9eb7cb" fontSize="11" textAnchor="middle">
+            {mes.slice(0, 3)}
+          </text>
+        ))}
+      </svg>
+      <div className="alinhamento-dash-legenda">
+        {series
+          .filter((serie) => serie.valores.some((valor) => valor != null))
+          .map((serie) => (
+            <span key={serie.posicao}>
+              <i style={{ background: serie.cor }} />
+              Posição {serie.posicao}
+            </span>
+          ))}
+      </div>
+    </>
+  )
+}
+
 function MedicaoResumo({ medicao }: { medicao: AlinhamentoMedicaoRecord | undefined }) {
   if (!medicao) return <span className="alinhamento-vazio">—</span>
   if (medicao.emManutencao) return <>Em manutenção</>
@@ -146,6 +269,7 @@ function MedicaoResumo({ medicao }: { medicao: AlinhamentoMedicaoRecord | undefi
 export function AlinhamentoPadroesPanel({ readOnly = false }: { readOnly?: boolean }) {
   const [tab, setTab] = useState<Tab>('medicoes')
   const [ano, setAno] = useState(() => new Date().getFullYear())
+  const [grandeza, setGrandeza] = useState<Grandeza>('nominal')
   const [snapshot, setSnapshot] = useState<AlinhamentoPadroesSnapshot | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -385,6 +509,7 @@ export function AlinhamentoPadroesPanel({ readOnly = false }: { readOnly?: boole
           {(
             [
               ['medicoes', 'Medições'],
+              ['dash', 'Dash'],
               ['equipamentos', 'Equipamentos'],
               ['referencia', 'Medidor referência'],
             ] as const
@@ -600,6 +725,61 @@ export function AlinhamentoPadroesPanel({ readOnly = false }: { readOnly?: boole
                   ))}
                 </tbody>
               </table>
+            </div>
+          )}
+        </>
+      ) : null}
+
+      {!loading && tab === 'dash' ? (
+        <>
+          <div className="alinhamento-toolbar">
+            <label className="alinhamento-ano">
+              Ano
+              <input
+                type="number"
+                min={2000}
+                max={2100}
+                value={ano}
+                onChange={(event) => setAno(Number(event.target.value))}
+              />
+            </label>
+            <div className="alinhamento-tab-group">
+              {(
+                [
+                  ['nominal', 'Nominal'],
+                  ['indutiva', 'Indutiva'],
+                  ['pequena', 'Pequena'],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  className={`alinhamento-chip${grandeza === id ? ' is-selected' : ''}`}
+                  onClick={() => setGrandeza(id)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <p className="alinhamento-legenda">
+            Cada linha é uma posição do equipamento. O gráfico acompanha o valor mês a mês.
+          </p>
+          {!equipamentos.length ? (
+            <p>Cadastre os equipamentos para ver a degradação.</p>
+          ) : (
+            <div className="alinhamento-dash">
+              {equipamentos.map((equipamento) => (
+                <article key={equipamento.id} className="alinhamento-dash-card">
+                  <h3>{equipamentoLabel(equipamento)}</h3>
+                  <GraficoDegradacao
+                    nome={equipamentoLabel(equipamento)}
+                    ano={ano}
+                    medicoes={(snapshot?.medicoes ?? []).filter((item) => item.equipamentoId === equipamento.id)}
+                    grandeza={grandeza}
+                  />
+                </article>
+              ))}
             </div>
           )}
         </>
