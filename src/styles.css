@@ -4398,6 +4398,8 @@ button {
   background: rgba(24, 216, 240, 0.1);
   color: #d7e8f2;
 }
+
+.ensaios-day-meter-status {
   display: inline-flex;
   align-items: center;
   padding: 0.2rem 0.55rem;
