@@ -1,4 +1,4 @@
-import { FormEvent, MouseEvent, useCallback, useEffect, useId, useState } from 'react'
+import { FormEvent, MouseEvent, ReactNode, useCallback, useEffect, useId, useState } from 'react'
 import QRCode from 'qrcode'
 import {
   api,
@@ -145,6 +145,63 @@ function publicoComBolinhas(valor: string) {
     .map((item) => item.trim())
     .filter(Boolean)
     .join(' • ')
+}
+
+function ZonaUpload({
+  id,
+  titulo,
+  detalhe,
+  enviando,
+  textoEnviando,
+  accept,
+  icone,
+  onArquivos,
+}: {
+  id: string
+  titulo: string
+  detalhe: string
+  enviando: boolean
+  textoEnviando: string
+  accept: string
+  icone: ReactNode
+  onArquivos: (lista: FileList) => void
+}) {
+  const [sobre, setSobre] = useState(false)
+  return (
+    <label
+      className={`treinamento-drop treinamento-upload-zona${sobre ? ' sobre' : ''}${enviando ? ' is-busy' : ''}`}
+      onDragOver={(event) => {
+        event.preventDefault()
+        if (!enviando) setSobre(true)
+      }}
+      onDragLeave={() => setSobre(false)}
+      onDrop={(event) => {
+        event.preventDefault()
+        setSobre(false)
+        if (enviando) return
+        if (event.dataTransfer.files?.length) onArquivos(event.dataTransfer.files)
+      }}
+    >
+      <span className="treinamento-drop-icone" aria-hidden="true">
+        {icone}
+      </span>
+      <strong>{enviando ? textoEnviando : titulo}</strong>
+      <span>{detalhe}</span>
+      <input
+        id={id}
+        className="sr-only"
+        type="file"
+        multiple
+        accept={accept}
+        disabled={enviando}
+        onChange={(event) => {
+          const lista = event.target.files
+          event.target.value = ''
+          if (lista?.length) onArquivos(lista)
+        }}
+      />
+    </label>
+  )
 }
 
 function EventoCard({
@@ -303,21 +360,21 @@ function EventoCard({
 
       <div className="treinamento-bloco">
         <h4>Evidências</h4>
-        <label className="secondary-button prefaturamento-importar" htmlFor={`${inputId}-fotos`}>
-          {enviandoFotos ? 'Enviando fotos...' : 'Enviar fotos'}
-        </label>
-        <input
+        <ZonaUpload
           id={`${inputId}-fotos`}
-          className="sr-only"
-          type="file"
-          multiple
+          titulo="Arraste as fotos ou clique para enviar"
+          detalhe="JPG, PNG ou WebP"
+          enviando={enviandoFotos}
+          textoEnviando="Enviando fotos..."
           accept="image/jpeg,image/png,image/webp,image/gif"
-          disabled={enviandoFotos}
-          onChange={(event) => {
-            const lista = event.target.files
-            event.target.value = ''
-            if (lista?.length) void enviarFotos(lista)
-          }}
+          onArquivos={(lista) => void enviarFotos(lista)}
+          icone={
+            <svg viewBox="0 0 24 24">
+              <rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" strokeWidth="1.8" />
+              <circle cx="9" cy="10" r="1.4" fill="currentColor" />
+              <path d="M7 16l3.2-3.2a1 1 0 0 1 1.4 0L16 17" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+            </svg>
+          }
         />
         {evento.evidencias.length ? (
           <div className="treinamento-fotos">
@@ -342,21 +399,20 @@ function EventoCard({
 
       <div className="treinamento-bloco">
         <h4>Lista de presença física</h4>
-        <label className="secondary-button prefaturamento-importar" htmlFor={`${inputId}-lista`}>
-          {enviandoLista ? 'Enviando lista...' : 'Enviar foto ou PDF'}
-        </label>
-        <input
+        <ZonaUpload
           id={`${inputId}-lista`}
-          className="sr-only"
-          type="file"
-          multiple
+          titulo="Arraste a lista ou clique para enviar"
+          detalhe="Foto ou PDF"
+          enviando={enviandoLista}
+          textoEnviando="Enviando lista..."
           accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,.pdf"
-          disabled={enviandoLista}
-          onChange={(event) => {
-            const lista = event.target.files
-            event.target.value = ''
-            if (lista?.length) void enviarLista(lista)
-          }}
+          onArquivos={(lista) => void enviarLista(lista)}
+          icone={
+            <svg viewBox="0 0 24 24">
+              <path d="M14 3H7a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V8z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+              <path d="M14 3v5h5M8 13h8M8 17h5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          }
         />
         {evento.presencas.length ? (
           <ul className="treinamento-arquivos">
