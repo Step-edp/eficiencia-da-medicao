@@ -1958,4 +1958,97 @@ export async function migrate() {
   await query(`
     CREATE INDEX IF NOT EXISTS idx_gc_destinacoes_imported ON gc_destinacoes (imported_at DESC)
   `)
+  await corrigirCertificadosVm100800()
+}
+
+/** Primeira calibração VM1_2024; a deste ano segue VM2_2026, com o mesmo número. Não mexe na aprovação. */
+async function corrigirCertificadosVm100800() {
+  await query(`
+    UPDATE analisador_tensao_ensaio_medicoes m
+    SET identificacao_laudo = CASE
+      WHEN btrim(m.identificacao_laudo) = v.antigo THEN v.vm_2026
+      WHEN (m.created_at AT TIME ZONE 'America/Sao_Paulo') >= TIMESTAMP '2026-01-01' THEN v.vm_2026
+      ELSE v.vm_2024
+    END
+    FROM analisadores_tensao a
+    JOIN (VALUES
+      ('100800126', 'VM2_2026/210', 'VM1_2024/210', '145107'),
+      ('100800127', 'VM2_2026/211', 'VM1_2024/211', '145108'),
+      ('100800128', 'VM2_2026/212', 'VM1_2024/212', '145109'),
+      ('100800129', 'VM2_2026/213', 'VM1_2024/213', '145110'),
+      ('100800130', 'VM2_2026/214', 'VM1_2024/214', '145111'),
+      ('100800131', 'VM2_2026/215', 'VM1_2024/215', '145112'),
+      ('100800132', 'VM2_2026/216', 'VM1_2024/216', '145113'),
+      ('100800133', 'VM2_2026/217', 'VM1_2024/217', '145114'),
+      ('100800134', 'VM2_2026/218', 'VM1_2024/218', '145115'),
+      ('100800135', 'VM2_2026/219', 'VM1_2024/219', '145116'),
+      ('100800136', 'VM2_2026/220', 'VM1_2024/220', '145117'),
+      ('100800137', 'VM2_2026/221', 'VM1_2024/221', '145118'),
+      ('100800138', 'VM2_2026/222', 'VM1_2024/222', '145119'),
+      ('100800139', 'VM2_2026/223', 'VM1_2024/223', '145120'),
+      ('100800140', 'VM2_2026/224', 'VM1_2024/224', '145122'),
+      ('100800141', 'VM2_2026/225', 'VM1_2024/225', '145121'),
+      ('100800142', 'VM2_2026/226', 'VM1_2024/226', '145123'),
+      ('100800143', 'VM2_2026/227', 'VM1_2024/227', '145125'),
+      ('100800144', 'VM2_2026/228', 'VM1_2024/228', '145124'),
+      ('100800145', 'VM2_2026/229', 'VM1_2024/229', '145127')
+    ) AS v(serie, vm_2026, vm_2024, antigo) ON btrim(a.numero_serie) = v.serie
+    WHERE m.analisador_id = a.id
+      AND btrim(m.identificacao_laudo) IS DISTINCT FROM CASE
+        WHEN btrim(m.identificacao_laudo) = v.antigo THEN v.vm_2026
+        WHEN (m.created_at AT TIME ZONE 'America/Sao_Paulo') >= TIMESTAMP '2026-01-01' THEN v.vm_2026
+        ELSE v.vm_2024
+      END
+      AND (
+        btrim(m.identificacao_laudo) IN ('', v.antigo, v.vm_2024, v.vm_2026)
+        OR btrim(m.identificacao_laudo) !~ '^VM[0-9]+_[0-9]{4}/[0-9]+$'
+      )
+  `)
+  await query(`
+    UPDATE analisadores_tensao a
+    SET identificacao_laudo = COALESCE(ultimo.laudo, v.vm_2026),
+        identificacao_laudo_base = CASE
+          WHEN btrim(a.identificacao_laudo_base) IN ('', v.antigo)
+            OR btrim(a.identificacao_laudo_base) !~ '^VM[0-9]+_[0-9]{4}/[0-9]+$'
+          THEN v.vm_2024
+          ELSE a.identificacao_laudo_base
+        END
+    FROM (VALUES
+      ('100800126', 'VM2_2026/210', 'VM1_2024/210', '145107'),
+      ('100800127', 'VM2_2026/211', 'VM1_2024/211', '145108'),
+      ('100800128', 'VM2_2026/212', 'VM1_2024/212', '145109'),
+      ('100800129', 'VM2_2026/213', 'VM1_2024/213', '145110'),
+      ('100800130', 'VM2_2026/214', 'VM1_2024/214', '145111'),
+      ('100800131', 'VM2_2026/215', 'VM1_2024/215', '145112'),
+      ('100800132', 'VM2_2026/216', 'VM1_2024/216', '145113'),
+      ('100800133', 'VM2_2026/217', 'VM1_2024/217', '145114'),
+      ('100800134', 'VM2_2026/218', 'VM1_2024/218', '145115'),
+      ('100800135', 'VM2_2026/219', 'VM1_2024/219', '145116'),
+      ('100800136', 'VM2_2026/220', 'VM1_2024/220', '145117'),
+      ('100800137', 'VM2_2026/221', 'VM1_2024/221', '145118'),
+      ('100800138', 'VM2_2026/222', 'VM1_2024/222', '145119'),
+      ('100800139', 'VM2_2026/223', 'VM1_2024/223', '145120'),
+      ('100800140', 'VM2_2026/224', 'VM1_2024/224', '145122'),
+      ('100800141', 'VM2_2026/225', 'VM1_2024/225', '145121'),
+      ('100800142', 'VM2_2026/226', 'VM1_2024/226', '145123'),
+      ('100800143', 'VM2_2026/227', 'VM1_2024/227', '145125'),
+      ('100800144', 'VM2_2026/228', 'VM1_2024/228', '145124'),
+      ('100800145', 'VM2_2026/229', 'VM1_2024/229', '145127')
+    ) AS v(serie, vm_2026, vm_2024, antigo)
+    LEFT JOIN LATERAL (
+      SELECT m.identificacao_laudo AS laudo
+      FROM analisador_tensao_ensaio_medicoes m
+      JOIN analisadores_tensao a2 ON a2.id = m.analisador_id
+      WHERE btrim(a2.numero_serie) = v.serie
+        AND btrim(m.identificacao_laudo) <> ''
+      ORDER BY m.created_at DESC
+      LIMIT 1
+    ) ultimo ON TRUE
+    WHERE btrim(a.numero_serie) = v.serie
+      AND (
+        btrim(a.identificacao_laudo) IS DISTINCT FROM COALESCE(ultimo.laudo, v.vm_2026)
+        OR btrim(a.identificacao_laudo_base) IN ('', v.antigo)
+        OR btrim(a.identificacao_laudo_base) !~ '^VM[0-9]+_[0-9]{4}/[0-9]+$'
+      )
+  `)
 }
