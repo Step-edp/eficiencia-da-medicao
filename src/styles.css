@@ -9940,25 +9940,47 @@ input[type='file'] {
   margin-right: 6px;
   border-radius: 50%;
 }
+
+.alinhamento-escolha {
   display: grid;
   gap: 8px;
+}
+
+.alinhamento-equipamento-item {
+  border: 1px solid rgba(158, 183, 203, 0.28);
+  border-radius: 12px;
+  overflow: hidden;
 }
 
 .alinhamento-equipamento-opcao {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   width: 100%;
   padding: 10px 14px;
-  border: 1px solid rgba(158, 183, 203, 0.28);
-  border-radius: 12px;
+  border: 0;
+  border-radius: 0;
   background: transparent;
   color: inherit;
   font: inherit;
   font-weight: 600;
   text-align: left;
   cursor: pointer;
+}
+
+.alinhamento-equipamento-opcao > span:nth-child(2) {
+  flex: 1;
+}
+
+.alinhamento-seta {
+  display: inline-flex;
+  width: 16px;
+  height: 16px;
+  transition: transform 160ms ease;
+}
+
+.alinhamento-equipamento-opcao.is-selected .alinhamento-seta {
+  transform: rotate(90deg);
 }
 
 .alinhamento-equipamento-opcao small {
@@ -9968,8 +9990,11 @@ input[type='file'] {
 }
 
 .alinhamento-equipamento-opcao.is-selected {
-  border-color: rgba(24, 216, 240, 0.5);
   background: rgba(24, 216, 240, 0.1);
+}
+
+.alinhamento-equipamento-corpo {
+  padding: 4px 14px 14px;
 }
 
 .alinhamento-equipamento-fieldset {
