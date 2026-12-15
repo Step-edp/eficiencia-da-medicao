@@ -9891,9 +9891,8 @@ input[type='file'] {
   padding: 12px;
 }
 
-.alinhamento-equipamento-fieldset legend {
-  padding: 0 6px;
-  font-weight: 600;
+.alinhamento-equipamento-fieldset .alinhamento-tab-group {
+  margin: 6px 0 20px;
 }
 
 .link-button {
