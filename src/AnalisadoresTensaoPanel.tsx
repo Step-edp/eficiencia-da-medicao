@@ -333,7 +333,6 @@ export function AnalisadoresTensaoPanel({
   const [loading, setLoading] = useState(true)
   const [showForm, setShowForm] = useState(false)
   const [numeroSerie, setNumeroSerie] = useState('')
-  const [identificacaoLaudo, setIdentificacaoLaudo] = useState('')
   const [modelo, setModelo] = useState('')
   const [dataUltimaCalibracao, setDataUltimaCalibracao] = useState('')
   const [resultadoUltimaCalibracao, setResultadoUltimaCalibracao] = useState<
@@ -413,7 +412,6 @@ export function AnalisadoresTensaoPanel({
 
   const resetForm = () => {
     setNumeroSerie('')
-    setIdentificacaoLaudo('')
     setModelo('')
     setDataUltimaCalibracao('')
     setResultadoUltimaCalibracao('')
@@ -509,10 +507,10 @@ export function AnalisadoresTensaoPanel({
   const handleCreate = async (event: FormEvent) => {
     event.preventDefault()
 
-    if (!numeroSerie.trim() || !identificacaoLaudo.trim() || !modelo.trim()) {
+    if (!numeroSerie.trim() || !modelo.trim()) {
       setFeedback({
         type: 'error',
-        message: 'Informe número de série, identificação do certificado e modelo.',
+        message: 'Informe número de série e modelo.',
       })
       return
     }
@@ -538,7 +536,6 @@ export function AnalisadoresTensaoPanel({
     try {
       const { analisador } = await api.createAnalisadorTensao({
         numeroSerie: numeroSerie.trim(),
-        identificacaoLaudo: identificacaoLaudo.trim(),
         modelo: modelo.trim(),
         primeiraCalibracao,
         dataUltimaCalibracao: primeiraCalibracao ? undefined : dataUltimaCalibracao,
@@ -551,7 +548,7 @@ export function AnalisadoresTensaoPanel({
       setShowForm(false)
       setFeedback({
         type: 'success',
-        message: `Analisador ${analisador.equipmentNumber} cadastrado com sucesso.`,
+        message: `Analisador ${analisador.equipmentNumber} cadastrado com o certificado ${analisador.identificacaoLaudo}.`,
       })
     } catch (error) {
       setFeedback({
@@ -969,17 +966,9 @@ export function AnalisadoresTensaoPanel({
               disabled={creating}
             />
           </label>
-          <label>
-            Identificação do certificado
-            <input
-              type="text"
-              value={identificacaoLaudo}
-              onChange={(event) => setIdentificacaoLaudo(event.target.value)}
-              placeholder="Identificação do certificado"
-              required
-              disabled={creating}
-            />
-          </label>
+          <p className="full-width analisador-certificado-auto">
+            O certificado sai sozinho: primeira calibração em VM1 e as seguintes em VM2, com o próximo número livre.
+          </p>
           <label>
             Modelo
             <select
@@ -1094,7 +1083,6 @@ export function AnalisadoresTensaoPanel({
               disabled={
                 creating ||
                 !numeroSerie.trim() ||
-                !identificacaoLaudo.trim() ||
                 !modelo.trim() ||
                 (!primeiraCalibracao && !dataUltimaCalibracao) ||
                 (!primeiraCalibracao && !resultadoUltimaCalibracao)

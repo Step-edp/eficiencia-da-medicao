@@ -2803,7 +2803,6 @@ export const api = {
     request<{ analisadores: AnalisadorTensaoRecord[] }>('/api/analisadores-tensao'),
   createAnalisadorTensao: (payload: {
     numeroSerie: string
-    identificacaoLaudo: string
     modelo: string
     primeiraCalibracao: boolean
     dataUltimaCalibracao?: string

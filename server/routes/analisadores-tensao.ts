@@ -4,7 +4,12 @@ import * as XLSX from 'xlsx'
 import { query, pool } from '../db.js'
 import { writeAuditLog } from '../audit.js'
 import { buildCertificado } from '../analisador-calibracao.js'
-import { calibrationYear, nextIdentificacaoLaudo } from '../analisador-laudo-id.js'
+import {
+  calibrationYear,
+  identificacaoLaudoInicial,
+  nextIdentificacaoLaudo,
+  proximoNumeroCertificado,
+} from '../analisador-laudo-id.js'
 import { sendAnalisadorLaudoPdf, type AnalisadorLaudoPdfInput } from '../analisador-laudo-pdf.js'
 import { sendAnalisadorEtiquetasPdf } from '../analisador-etiqueta-pdf.js'
 
@@ -87,13 +92,6 @@ function mapAnalisador(row: AnalisadorTensaoRow) {
     createdByRegistration: row.created_by_registration,
     createdAt: row.created_at.toISOString(),
   }
-}
-
-async function nextEquipmentNumber() {
-  const result = await query<{ n: string }>(
-    `SELECT nextval('analisador_tensao_seq')::text AS n`,
-  )
-  return `AT-${String(result.rows[0].n).padStart(5, '0')}`
 }
 
 type EnsaioIdentificacaoRow = {
@@ -224,14 +222,10 @@ export async function createAnalisadorTensao(req: Request, res: Response) {
 
   const numeroSerie =
     typeof req.body?.numeroSerie === 'string' ? req.body.numeroSerie.trim() : ''
-  const identificacaoLaudo =
-    typeof req.body?.identificacaoLaudo === 'string'
-      ? req.body.identificacaoLaudo.trim()
-      : ''
   const modelo = typeof req.body?.modelo === 'string' ? req.body.modelo.trim() : ''
 
-  if (!numeroSerie || !identificacaoLaudo || !modelo) {
-    res.status(400).json({ error: 'Informe número de série, identificação do certificado e modelo.' })
+  if (!numeroSerie || !modelo) {
+    res.status(400).json({ error: 'Informe número de série e modelo.' })
     return
   }
 
@@ -284,27 +278,55 @@ export async function createAnalisadorTensao(req: Request, res: Response) {
     ? null
     : (resultadoUltimaCalibracaoRaw as 'Aprovado' | 'Reprovado')
 
-  const id = `at-${Date.now()}`
-  const equipmentNumber = await nextEquipmentNumber()
+  const anoCalibracao = primeiraCalibracao
+    ? calibrationYear(new Date())
+    : Number(dataUltimaCalibracaoRaw.slice(0, 4))
+  if (!Number.isInteger(anoCalibracao) || anoCalibracao < 2000) {
+    res.status(400).json({ error: 'Informe uma data de calibração válida.' })
+    return
+  }
 
+  const id = `at-${Date.now()}`
+  const client = await pool.connect()
   let insert
   try {
-    insert = await query<
+    await client.query('BEGIN')
+    await client.query('SELECT pg_advisory_xact_lock(814202641)')
+    const usados = await client.query<{ laudo: string }>(
+      `SELECT identificacao_laudo AS laudo FROM analisadores_tensao
+       UNION ALL
+       SELECT identificacao_laudo_base FROM analisadores_tensao
+       UNION ALL
+       SELECT identificacao_laudo FROM analisador_tensao_ensaio_medicoes`,
+    )
+    const numeros = usados.rows.flatMap((row) => {
+      const match = String(row.laudo ?? '').match(/\/(\d+)$/)
+      return match ? [Number(match[1])] : []
+    })
+    const identificacaoLaudo = identificacaoLaudoInicial(
+      primeiraCalibracao,
+      anoCalibracao,
+      proximoNumeroCertificado(numeros),
+    )
+    const equipmentNumber = await client.query<{ n: string }>(
+      `SELECT nextval('analisador_tensao_seq')::text AS n`,
+    )
+    insert = await client.query<
       Omit<AnalisadorTensaoRow, 'created_by_name' | 'created_by_registration'>
     >(
       `INSERT INTO analisadores_tensao (
-         id, equipment_number, numero_serie, identificacao_laudo, modelo, fabricante, classe,
-         vn, vmax, instrumento, primeira_calibracao, data_ultima_calibracao,
-         resultado_ultima_calibracao, created_by_user_id
+         id, equipment_number, numero_serie, identificacao_laudo, identificacao_laudo_base,
+         modelo, fabricante, classe, vn, vmax, instrumento, primeira_calibracao,
+         data_ultima_calibracao, resultado_ultima_calibracao, created_by_user_id
        )
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+       VALUES ($1, $2, $3, $4, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
        RETURNING id, equipment_number, numero_serie, identificacao_laudo, modelo, fabricante,
          classe, vn, vmax, instrumento, primeira_calibracao,
          data_ultima_calibracao::text AS data_ultima_calibracao, resultado_ultima_calibracao,
          created_by_user_id, created_at`,
       [
         id,
-        equipmentNumber,
+        `AT-${String(equipmentNumber.rows[0].n).padStart(5, '0')}`,
         numeroSerie,
         identificacaoLaudo,
         catalogEntry.modelo,
@@ -319,7 +341,9 @@ export async function createAnalisadorTensao(req: Request, res: Response) {
         user.id,
       ],
     )
+    await client.query('COMMIT')
   } catch (error) {
+    await client.query('ROLLBACK')
     if ((error as { code?: string }).code === '23505') {
       res
         .status(409)
@@ -327,6 +351,8 @@ export async function createAnalisadorTensao(req: Request, res: Response) {
       return
     }
     throw error
+  } finally {
+    client.release()
   }
 
   const analisador = mapAnalisador({
