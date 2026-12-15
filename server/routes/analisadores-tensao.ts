@@ -777,6 +777,7 @@ type EnsaioSessaoDbRow = {
   created_by_user_id: string | null
   created_by_name: string | null
   created_by_registration: string | null
+  identificacao_laudo: string | null
   approval_status: 'Aprovado' | 'Reprovado' | null
   approval_justification: string | null
   decided_at: Date | null
@@ -785,10 +786,15 @@ type EnsaioSessaoDbRow = {
 }
 
 export async function listEnsaiosRealizados(_req: Request, res: Response) {
+  await ensureIdentificacaoLaudos(await analisadoresComLaudoPendente())
   const result = await query<EnsaioSessaoDbRow>(
     `SELECT m.ensaio_id,
             a.id AS analisador_id,
             a.numero_serie,
+            COALESCE(
+              MAX(NULLIF(btrim(m.identificacao_laudo), '')),
+              MAX(NULLIF(btrim(a.identificacao_laudo), ''))
+            ) AS identificacao_laudo,
             MIN(m.created_at) AS created_at,
             m.created_by_user_id,
             u.name AS created_by_name,
@@ -843,6 +849,7 @@ export async function listEnsaiosRealizados(_req: Request, res: Response) {
         ensaioId: row.ensaio_id,
         analisadorId: row.analisador_id,
         numeroSerie: row.numero_serie,
+        identificacaoLaudo: row.identificacao_laudo?.trim() || '',
         createdAt: row.created_at.toISOString(),
         createdByUserId: row.created_by_user_id,
         createdByName: row.created_by_name,

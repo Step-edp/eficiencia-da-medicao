@@ -810,6 +810,7 @@ export type EnsaioSessaoRecord = {
   ensaioId: string
   analisadorId: string
   numeroSerie: string
+  identificacaoLaudo?: string
   createdAt: string
   createdByUserId: string | null
   createdByName: string | null

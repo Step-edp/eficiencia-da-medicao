@@ -499,6 +499,7 @@ export function AnalisadoresTensaoPanel({
       const responsavel = `${sessao.createdByName ?? ''} ${sessao.createdByRegistration ?? ''} ${sessao.approvalJustification ?? ''}`
       return (
         sessao.numeroSerie.toLowerCase().includes(query) ||
+        (sessao.identificacaoLaudo ?? '').toLowerCase().includes(query) ||
         responsavel.toLowerCase().includes(query) ||
         formatAuditDate(sessao.createdAt).toLowerCase().includes(query)
       )
@@ -1314,7 +1315,7 @@ export function AnalisadoresTensaoPanel({
                 type="search"
                 value={searchEnsaio}
                 onChange={(event) => setSearchEnsaio(event.target.value)}
-                placeholder="Pesquisar por número de série ou responsável"
+                placeholder="Pesquisar por série, certificado ou responsável"
                 autoComplete="off"
                 spellCheck={false}
               />
@@ -1363,6 +1364,7 @@ export function AnalisadoresTensaoPanel({
               <thead>
                 <tr>
                   <th>Número de série</th>
+                  <th>Certificado</th>
                   <th>Registrado por</th>
                   <th>Em</th>
                   <th>Resultado</th>
@@ -1374,6 +1376,7 @@ export function AnalisadoresTensaoPanel({
                 {filteredEnsaios.map((sessao) => (
                   <tr key={`${sessao.ensaioId}-${sessao.numeroSerie}`}>
                     <td>{sessao.numeroSerie}</td>
+                    <td>{sessao.identificacaoLaudo?.trim() || '—'}</td>
                     <td>{sessao.createdByName || sessao.createdByRegistration || '—'}</td>
                     <td>{formatAuditDate(sessao.createdAt)}</td>
                     <td>
