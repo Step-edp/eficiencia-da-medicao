@@ -11814,6 +11814,12 @@ input[type='file'] {
   font-size: 0.88rem;
 }
 
+.treinamento-checkin-aguardando {
+  margin: 8px 0 0;
+  color: var(--text-main);
+  font-weight: 600;
+}
+
 .treinamento-termo {
   display: flex;
   align-items: flex-start;

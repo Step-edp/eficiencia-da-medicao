@@ -9,6 +9,7 @@ type CheckinInfo = {
   modalidade: 'presencial' | 'online'
   aplicadorNome: string
   aplicadorMatricula: string
+  iniciado?: boolean
 }
 
 function formatarData(iso: string) {
@@ -113,7 +114,11 @@ export function TreinamentoCheckinPage({ token }: { token: string }) {
           </div>
         ) : null}
 
-        {info && !confirmado ? (
+        {info && !info.iniciado && !confirmado ? (
+          <p className="treinamento-checkin-aguardando">Esse evento ainda não iniciou</p>
+        ) : null}
+
+        {info?.iniciado && !confirmado ? (
           <form className="satisfaction-survey-form" onSubmit={(event) => void enviar(event)}>
             <label className="full-width">
               Nome completo

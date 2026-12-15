@@ -181,7 +181,7 @@ function matriculaIgual(inscrita: string, usuario: string) {
   return limpa(inscrita) !== '' && limpa(inscrita) === limpa(usuario)
 }
 
-function eventoConcluido(data: string, horario: string, horarioFim?: string | null) {
+function agoraSaoPaulo() {
   const partes = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'America/Sao_Paulo',
     year: 'numeric',
@@ -192,9 +192,28 @@ function eventoConcluido(data: string, horario: string, horarioFim?: string | nu
     hourCycle: 'h23',
   }).formatToParts(new Date())
   const ler = (tipo: Intl.DateTimeFormatPartTypes) => partes.find((parte) => parte.type === tipo)?.value ?? ''
-  const agora = `${ler('year')}-${ler('month')}-${ler('day')}T${ler('hour').padStart(2, '0')}:${ler('minute').padStart(2, '0')}`
+  return `${ler('year')}-${ler('month')}-${ler('day')}T${ler('hour').padStart(2, '0')}:${ler('minute').padStart(2, '0')}`
+}
+
+function eventoIniciado(data: string, horario: string) {
+  if (!HORARIO.test(horario)) return false
+  return `${data}T${horario}` <= agoraSaoPaulo()
+}
+
+function eventoConcluido(data: string, horario: string, horarioFim?: string | null) {
   const fim = horarioFim && HORARIO.test(horarioFim) ? horarioFim : horario
-  return `${data}T${fim}` <= agora
+  return `${data}T${fim}` <= agoraSaoPaulo()
+}
+
+function formatarCheckin(data: Date) {
+  return new Intl.DateTimeFormat('pt-BR', {
+    timeZone: 'America/Sao_Paulo',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(data)
 }
 
 async function anexarConteudo(req: Request, eventos: Awaited<ReturnType<typeof montarEventos>>) {
@@ -470,6 +489,7 @@ export async function getPublicTreinamentoCheckin(req: Request, res: Response) {
     modalidade: row.modalidade,
     aplicadorNome: row.aplicador_nome,
     aplicadorMatricula: row.aplicador_matricula,
+    iniciado: eventoIniciado(row.data, row.horario),
   })
 }
 
@@ -501,21 +521,30 @@ export async function postPublicTreinamentoCheckin(req: Request, res: Response) 
     return
   }
 
-  const evento = await query<{ id: number; treinamento_id: number }>(
-    `SELECT id, treinamento_id FROM treinamento_eventos WHERE share_token = $1`,
+  const evento = await query<{ id: number; treinamento_id: number; data: string; horario: string }>(
+    `SELECT id, treinamento_id, to_char(realizado_em, 'YYYY-MM-DD') AS data, horario
+     FROM treinamento_eventos
+     WHERE share_token = $1`,
     [token],
   )
   if (!evento.rows[0]) {
     res.status(404).json({ error: 'Este link de treinamento não está mais disponível.' })
     return
   }
+  if (!eventoIniciado(evento.rows[0].data, evento.rows[0].horario)) {
+    res.status(403).json({ error: 'Esse evento ainda não iniciou' })
+    return
+  }
 
+  let registradoEm: Date
   try {
-    await query(
+    const inserted = await query<{ created_at: Date }>(
       `INSERT INTO treinamento_evento_checkins (evento_id, nome, matricula, whatsapp, termo_aceito)
-       VALUES ($1, $2, $3, $4, TRUE)`,
+       VALUES ($1, $2, $3, $4, TRUE)
+       RETURNING created_at`,
       [evento.rows[0].id, nome, matricula, whatsapp],
     )
+    registradoEm = inserted.rows[0].created_at
   } catch (error) {
     if (erroUnico(error)) {
       res.status(409).json({ error: 'Esta matrícula já fez check-in neste treinamento.' })
@@ -529,10 +558,14 @@ export async function postPublicTreinamentoCheckin(req: Request, res: Response) 
     entityType: 'treinamento',
     entityId: String(evento.rows[0].treinamento_id),
     summary: `Check-in de ${nome}`,
-    newData: { nome, matricula },
+    newData: { nome, matricula, checkinEm: formatarCheckin(registradoEm) },
   })
 
-  res.status(201).json({ ok: true, message: 'Check-in confirmado. Sua presença foi registrada.' })
+  res.status(201).json({
+    ok: true,
+    checkinEm: formatarCheckin(registradoEm),
+    message: `Check-in confirmado às ${formatarCheckin(registradoEm)}. Sua presença foi registrada.`,
+  })
 }
 
 export const treinamentoEventoRoutes = {
