@@ -9869,18 +9869,19 @@ input[type='file'] {
 }
 
 .alinhamento-posicoes-table {
+  width: max-content;
   min-width: 0;
-  width: 100%;
-}
-
-.alinhamento-posicoes-table th:first-child,
-.alinhamento-posicoes-table td:first-child {
-  width: 72px;
 }
 
 .alinhamento-posicoes-table th,
 .alinhamento-posicoes-table td {
-  padding: 6px 8px;
+  padding: 4px 6px;
+}
+
+.alinhamento-posicoes-table th:first-child,
+.alinhamento-posicoes-table td:first-child {
+  width: 64px;
+  padding-right: 8px;
 }
 
 .alinhamento-posicoes-table input {
