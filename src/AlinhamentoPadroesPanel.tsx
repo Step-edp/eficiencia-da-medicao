@@ -29,6 +29,10 @@ const UMA_POSICAO = new Set(['49093', '49107'])
 
 const COLUNAS_MEDICAO = 3
 
+function alternarSinal(valor: string) {
+  return valor.startsWith('-') ? valor.slice(1) : `-${valor}`
+}
+
 function moverCelulaMedicao(event: KeyboardEvent<HTMLInputElement>) {
   const deslocamento =
     event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowDown' ? COLUNAS_MEDICAO : event.key === 'ArrowUp' ? -COLUNAS_MEDICAO : 0
@@ -135,6 +139,11 @@ const CORES_POSICAO = ['#3ec6ff', '#7dffb2', '#ffd166', '#ff8fab', '#c4b5fd', '#
 function numeroMedicao(valor: string) {
   const numero = Number(valor.replace(',', '.'))
   return Number.isFinite(numero) ? numero : null
+}
+
+function campoPreenchido(valor: string) {
+  const texto = valor.trim()
+  return texto !== '' && texto !== '-'
 }
 
 function GraficoDegradacao({
@@ -355,7 +364,12 @@ export function AlinhamentoPadroesPanel({ readOnly = false }: { readOnly?: boole
     const itens = drafts.map((draft) => {
       const posicoes = draft.posicoes
         .map((posicao, index) => ({ posicao: index + 1, ...posicao }))
-        .filter((posicao) => posicao.nominal.trim() || posicao.indutiva.trim() || posicao.pequena.trim())
+        .filter(
+          (posicao) =>
+            campoPreenchido(posicao.nominal) ||
+            campoPreenchido(posicao.indutiva) ||
+            campoPreenchido(posicao.pequena),
+        )
       return { draft, posicoes }
     })
     const item = itens.find((entry) => entry.draft.equipamentoId === equipamentoAberto)
@@ -364,7 +378,12 @@ export function AlinhamentoPadroesPanel({ readOnly = false }: { readOnly?: boole
     const nome = equipamento ? equipamentoLabel(equipamento) : 'o equipamento'
     if (
       item.draft.modo === 'medir' &&
-      item.posicoes.some((posicao) => !posicao.nominal.trim() || !posicao.indutiva.trim() || !posicao.pequena.trim())
+      item.posicoes.some(
+        (posicao) =>
+          !campoPreenchido(posicao.nominal) ||
+          !campoPreenchido(posicao.indutiva) ||
+          !campoPreenchido(posicao.pequena),
+      )
     ) {
       setFeedback({
         type: 'error',
@@ -630,18 +649,38 @@ export function AlinhamentoPadroesPanel({ readOnly = false }: { readOnly?: boole
                                   <td>{index + 1}</td>
                                   {(['nominal', 'indutiva', 'pequena'] as const).map((field) => (
                                     <td key={field}>
-                                      <input
-                                        type="text"
-                                        inputMode="text"
-                                        autoCapitalize="off"
-                                        autoCorrect="off"
-                                        spellCheck={false}
-                                        value={posicao[field]}
-                                        onChange={(event) =>
-                                          updatePosicao(draft.equipamentoId, index, field, event.target.value)
-                                        }
-                                        onKeyDown={moverCelulaMedicao}
-                                      />
+                                      <div className="alinhamento-valor">
+                                        <button
+                                          type="button"
+                                          className={`alinhamento-sinal${posicao[field].startsWith('-') ? ' is-negativo' : ''}`}
+                                          aria-pressed={posicao[field].startsWith('-')}
+                                          aria-label={
+                                            posicao[field].startsWith('-')
+                                              ? 'Tirar o sinal negativo'
+                                              : 'Marcar como negativo'
+                                          }
+                                          onPointerDown={(event) => event.preventDefault()}
+                                          onClick={() =>
+                                            updatePosicao(
+                                              draft.equipamentoId,
+                                              index,
+                                              field,
+                                              alternarSinal(posicao[field]),
+                                            )
+                                          }
+                                        >
+                                          −
+                                        </button>
+                                        <input
+                                          type="text"
+                                          inputMode="decimal"
+                                          value={posicao[field]}
+                                          onChange={(event) =>
+                                            updatePosicao(draft.equipamentoId, index, field, event.target.value)
+                                          }
+                                          onKeyDown={moverCelulaMedicao}
+                                        />
+                                      </div>
                                     </td>
                                   ))}
                                 </tr>

@@ -9889,6 +9889,37 @@ input[type='file'] {
   padding-right: 8px;
 }
 
+.alinhamento-valor {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.alinhamento-sinal {
+  appearance: none;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid rgba(158, 183, 203, 0.4);
+  border-radius: 8px;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.alinhamento-sinal.is-negativo {
+  border-color: rgba(91, 240, 0, 0.75);
+  background: rgba(91, 240, 0, 0.16);
+  color: #5bf000;
+}
+
 .alinhamento-posicoes-table input {
   width: 96px;
   max-width: 100%;
