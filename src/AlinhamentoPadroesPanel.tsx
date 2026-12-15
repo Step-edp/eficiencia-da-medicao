@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useMemo, useState } from 'react'
+import { FormEvent, KeyboardEvent, useEffect, useMemo, useState } from 'react'
 import {
   api,
   ApiError,
@@ -26,6 +26,23 @@ const MESES = [
 
 const POSICOES_PADRAO = 10
 const UMA_POSICAO = new Set(['49093', '49107'])
+
+const COLUNAS_MEDICAO = 3
+
+function moverCelulaMedicao(event: KeyboardEvent<HTMLInputElement>) {
+  const deslocamento =
+    event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowDown' ? COLUNAS_MEDICAO : event.key === 'ArrowUp' ? -COLUNAS_MEDICAO : 0
+  if (!deslocamento) return
+  const tabela = event.currentTarget.closest('table')
+  if (!tabela) return
+  const celulas = [...tabela.querySelectorAll<HTMLInputElement>('tbody input')]
+  const atual = celulas.indexOf(event.currentTarget)
+  const destino = celulas[atual + deslocamento]
+  if (atual < 0 || !destino) return
+  event.preventDefault()
+  destino.focus()
+  destino.select()
+}
 
 function quantidadePosicoes(codigo: string) {
   return UMA_POSICAO.has(codigo.trim()) ? 1 : POSICOES_PADRAO
@@ -514,6 +531,7 @@ export function AlinhamentoPadroesPanel({ readOnly = false }: { readOnly?: boole
                                       onChange={(event) =>
                                         updatePosicao(draft.equipamentoId, index, field, event.target.value)
                                       }
+                                      onKeyDown={moverCelulaMedicao}
                                     />
                                   </td>
                                 ))}
