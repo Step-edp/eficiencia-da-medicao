@@ -742,6 +742,16 @@ export async function downloadAnalisadorEtiquetas(req: Request, res: Response) {
   const origin = publicOrigin(req)
   const etiquetas = []
   for (const item of ensaios) {
+    const approval = await query<{ status: string }>(
+      `SELECT status
+       FROM analisador_tensao_ensaio_aprovacoes
+       WHERE analisador_id = $1 AND ensaio_id = $2`,
+      [item.analisadorId, item.ensaioId],
+    )
+    if (approval.rows[0]?.status !== 'Aprovado') {
+      res.status(400).json({ error: 'Só é possível gerar etiqueta de laudo aprovado.' })
+      return
+    }
     const loaded = await loadAnalisadorCertificado(item.analisadorId, item.ensaioId)
     if (!loaded.ok) {
       res.status(loaded.status).json({ error: loaded.error })

@@ -231,7 +231,7 @@ function GerarEtiquetaModal({
       <header className="etiqueta-screen-header">
         <div>
           <h2 id="gerar-etiqueta-title">Gerar etiqueta</h2>
-          <p>Selecione os ensaios. As etiquetas saem juntas em um PDF e o QR Code abre o certificado.</p>
+          <p>Somente laudos aprovados. As etiquetas saem juntas em um PDF e o QR Code abre o certificado.</p>
         </div>
         <button
           type="button"
@@ -264,6 +264,11 @@ function GerarEtiquetaModal({
             </tr>
           </thead>
           <tbody>
+            {ensaios.length === 0 ? (
+              <tr>
+                <td colSpan={4}>Nenhum laudo aprovado para gerar etiqueta.</td>
+              </tr>
+            ) : null}
             {ensaios.map((sessao) => {
               const key = etiquetaKey(sessao)
               const isSelected = selected.includes(key)
@@ -884,6 +889,12 @@ export function AnalisadoresTensaoPanel({
           <button
             type="button"
             className="secondary-button"
+            disabled={!ensaiosSessoes.some((sessao) => sessao.approvalStatus === 'Aprovado')}
+            title={
+              ensaiosSessoes.some((sessao) => sessao.approvalStatus === 'Aprovado')
+                ? 'Gerar etiqueta dos laudos aprovados'
+                : 'Só é possível gerar etiqueta de laudo aprovado.'
+            }
             onClick={() => {
               setFeedback(null)
               setEtiquetaOpen(true)
@@ -1815,7 +1826,7 @@ export function AnalisadoresTensaoPanel({
       />
       {etiquetaOpen ? (
         <GerarEtiquetaModal
-          ensaios={ensaiosSessoes}
+          ensaios={ensaiosSessoes.filter((sessao) => sessao.approvalStatus === 'Aprovado')}
           submitting={generatingEtiquetas}
           onClose={() => {
             if (!generatingEtiquetas) setEtiquetaOpen(false)
