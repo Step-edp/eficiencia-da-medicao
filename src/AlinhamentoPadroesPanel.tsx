@@ -363,6 +363,7 @@ export function AlinhamentoPadroesPanel({ readOnly = false }: { readOnly?: boole
 
   return (
     <div className="alinhamento-padroes-panel">
+      {mesAberto != null && tab === 'medicoes' && !readOnly ? null : (
       <div className="alinhamento-tabs">
         <div className="alinhamento-tab-group" role="tablist">
           {(
@@ -407,6 +408,7 @@ export function AlinhamentoPadroesPanel({ readOnly = false }: { readOnly?: boole
           </button>
         )}
       </div>
+      )}
 
       {feedback ? (
         <LoginFeedback
@@ -418,7 +420,89 @@ export function AlinhamentoPadroesPanel({ readOnly = false }: { readOnly?: boole
 
       {loading ? <p>Carregando alinhamento de padrões...</p> : null}
 
-      {!loading && tab === 'medicoes' ? (
+      {!loading && tab === 'medicoes' && mesAberto != null && !readOnly ? (
+        <form className="material-form-grid alinhamento-medicao-form" onSubmit={salvarMedicoes}>
+          <div className="alinhamento-registro-topo full-width">
+            <button type="button" className="alinhamento-chip" onClick={() => setMesAberto(null)}>
+              Voltar
+            </button>
+            <h3>
+              Medições de {MESES[mesAberto - 1]} de {ano}
+            </h3>
+          </div>
+          {drafts.map((draft) => {
+            const equipamento = equipamentos.find((item) => item.id === draft.equipamentoId)
+            if (!equipamento) return null
+            return (
+              <fieldset key={draft.equipamentoId} className="full-width alinhamento-equipamento-fieldset">
+                <legend>{equipamentoLabel(equipamento)}</legend>
+                <div className="alinhamento-tab-group">
+                  <button
+                    type="button"
+                    className={`alinhamento-chip${draft.modo === 'medir' ? ' is-selected' : ''}`}
+                    onClick={() => updateDraft(draft.equipamentoId, { modo: 'medir' })}
+                  >
+                    Medir
+                  </button>
+                  <button
+                    type="button"
+                    className={`alinhamento-chip${draft.modo === 'manutencao' ? ' is-selected' : ''}`}
+                    onClick={() => updateDraft(draft.equipamentoId, { modo: 'manutencao' })}
+                  >
+                    Em manutenção
+                  </button>
+                </div>
+                {draft.modo === 'medir' ? (
+                  <div className="entrada-table-wrap alinhamento-posicoes-wrap">
+                    <table className="data-table alinhamento-posicoes-table">
+                      <thead>
+                        <tr>
+                          <th>Posição</th>
+                          <th>Nominal</th>
+                          <th>Indutiva</th>
+                          <th>Pequena</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {draft.posicoes.map((posicao, index) => (
+                          <tr key={index}>
+                            <td>{index + 1}</td>
+                            {(['nominal', 'indutiva', 'pequena'] as const).map((field) => (
+                              <td key={field}>
+                                <input
+                                  type="text"
+                                  inputMode="decimal"
+                                  value={posicao[field]}
+                                  onChange={(event) =>
+                                    updatePosicao(draft.equipamentoId, index, field, event.target.value)
+                                  }
+                                  onKeyDown={moverCelulaMedicao}
+                                />
+                              </td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <p>Este equipamento fica marcado como em manutenção neste mês.</p>
+                )}
+              </fieldset>
+            )
+          })}
+          <div className="agenda-form-actions full-width">
+            <button type="button" className="alinhamento-chip" onClick={() => setMesAberto(null)}>
+              Voltar
+            </button>
+            <button type="submit" className="alinhamento-chip alinhamento-chip-action" disabled={saving}>
+              {saving ? 'Salvando...' : 'Salvar medições'}
+            </button>
+          </div>
+        </form>
+      ) : null}
+
+      {!loading && tab === 'medicoes' && mesAberto == null ? (
         <>
           <div className="alinhamento-toolbar">
             <label className="alinhamento-ano">
@@ -437,7 +521,7 @@ export function AlinhamentoPadroesPanel({ readOnly = false }: { readOnly?: boole
           </div>
           <p className="alinhamento-legenda">
             A grade mostra a posição 1 de cada mês. N é nominal, I é indutiva e P é pequena. Clique no mês
-            para registrar as posições ou marcar em manutenção.
+            ou em Registrar medições para abrir a tela de registro.
           </p>
 
           {!equipamentos.length ? (
@@ -479,83 +563,6 @@ export function AlinhamentoPadroesPanel({ readOnly = false }: { readOnly?: boole
               </table>
             </div>
           )}
-
-          {mesAberto != null && !readOnly ? (
-            <form className="material-form-grid alinhamento-medicao-form" onSubmit={salvarMedicoes}>
-              <h3 className="full-width">
-                Medições de {MESES[mesAberto - 1]} de {ano}
-              </h3>
-              {drafts.map((draft) => {
-                const equipamento = equipamentos.find((item) => item.id === draft.equipamentoId)
-                if (!equipamento) return null
-                return (
-                  <fieldset key={draft.equipamentoId} className="full-width alinhamento-equipamento-fieldset">
-                    <legend>{equipamentoLabel(equipamento)}</legend>
-                    <div className="alinhamento-tab-group">
-                      <button
-                        type="button"
-                        className={`alinhamento-chip${draft.modo === 'medir' ? ' is-selected' : ''}`}
-                        onClick={() => updateDraft(draft.equipamentoId, { modo: 'medir' })}
-                      >
-                        Medir
-                      </button>
-                      <button
-                        type="button"
-                        className={`alinhamento-chip${draft.modo === 'manutencao' ? ' is-selected' : ''}`}
-                        onClick={() => updateDraft(draft.equipamentoId, { modo: 'manutencao' })}
-                      >
-                        Em manutenção
-                      </button>
-                    </div>
-                    {draft.modo === 'medir' ? (
-                      <div className="entrada-table-wrap alinhamento-posicoes-wrap">
-                        <table className="data-table alinhamento-posicoes-table">
-                          <thead>
-                            <tr>
-                              <th>Posição</th>
-                              <th>Nominal</th>
-                              <th>Indutiva</th>
-                              <th>Pequena</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {draft.posicoes.map((posicao, index) => (
-                              <tr key={index}>
-                                <td>{index + 1}</td>
-                                {(['nominal', 'indutiva', 'pequena'] as const).map((field) => (
-                                  <td key={field}>
-                                    <input
-                                      type="text"
-                                      inputMode="decimal"
-                                      value={posicao[field]}
-                                      onChange={(event) =>
-                                        updatePosicao(draft.equipamentoId, index, field, event.target.value)
-                                      }
-                                      onKeyDown={moverCelulaMedicao}
-                                    />
-                                  </td>
-                                ))}
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    ) : (
-                      <p>Este equipamento fica marcado como em manutenção neste mês.</p>
-                    )}
-                  </fieldset>
-                )
-              })}
-              <div className="agenda-form-actions full-width">
-                <button type="button" className="alinhamento-chip" onClick={() => setMesAberto(null)}>
-                  Cancelar
-                </button>
-                <button type="submit" className="alinhamento-chip alinhamento-chip-action" disabled={saving}>
-                  {saving ? 'Salvando...' : 'Salvar medições'}
-                </button>
-              </div>
-            </form>
-          ) : null}
         </>
       ) : null}
 

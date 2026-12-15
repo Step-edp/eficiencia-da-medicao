@@ -9882,7 +9882,17 @@ input[type='file'] {
 }
 
 .alinhamento-medicao-form {
-  margin-top: 20px;
+  margin-top: 8px;
+}
+
+.alinhamento-registro-topo {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.alinhamento-registro-topo h3 {
+  margin: 0;
 }
 
 .alinhamento-equipamento-fieldset {
