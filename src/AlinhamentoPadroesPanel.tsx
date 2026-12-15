@@ -632,7 +632,10 @@ export function AlinhamentoPadroesPanel({ readOnly = false }: { readOnly?: boole
                                     <td key={field}>
                                       <input
                                         type="text"
-                                        inputMode="decimal"
+                                        inputMode="text"
+                                        autoCapitalize="off"
+                                        autoCorrect="off"
+                                        spellCheck={false}
                                         value={posicao[field]}
                                         onChange={(event) =>
                                           updatePosicao(draft.equipamentoId, index, field, event.target.value)
