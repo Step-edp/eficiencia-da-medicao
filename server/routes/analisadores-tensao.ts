@@ -979,6 +979,7 @@ export async function decidirEnsaioAnalisador(req: Request, res: Response) {
 }
 
 type EnsaioSessaoMedicaoDbRow = EnsaioMedicaoDbRow & {
+  id: number
   numero_serie: string
   created_by_name: string | null
   created_by_registration: string | null
@@ -988,7 +989,7 @@ export async function getEnsaioSessaoMedicoes(req: Request, res: Response) {
   const ensaioId = typeof req.params.ensaioId === 'string' ? req.params.ensaioId : ''
 
   const result = await query<EnsaioSessaoMedicaoDbRow>(
-    `SELECT a.numero_serie, u.name AS created_by_name, u.registration AS created_by_registration,
+    `SELECT m.id, a.numero_serie, u.name AS created_by_name, u.registration AS created_by_registration,
             m.voltage, m.teste_numero,
             m.padrao_fase_a, m.padrao_fase_b, m.padrao_fase_c,
             m.equipamento_fase_a, m.equipamento_fase_b, m.equipamento_fase_c
@@ -1008,6 +1009,7 @@ export async function getEnsaioSessaoMedicoes(req: Request, res: Response) {
   res.json({
     ensaioId,
     medicoes: result.rows.map((row) => ({
+      id: row.id,
       numeroSerie: row.numero_serie,
       realizadoPor: formatRealizadoPor(row.created_by_name, row.created_by_registration),
       voltage: row.voltage,
@@ -1020,6 +1022,102 @@ export async function getEnsaioSessaoMedicoes(req: Request, res: Response) {
       equipamentoFaseC: row.equipamento_fase_c,
     })),
   })
+}
+
+const CAMPOS_MEDICAO = [
+  ['padraoFaseA', 'padrao_fase_a'],
+  ['padraoFaseB', 'padrao_fase_b'],
+  ['padraoFaseC', 'padrao_fase_c'],
+  ['equipamentoFaseA', 'equipamento_fase_a'],
+  ['equipamentoFaseB', 'equipamento_fase_b'],
+  ['equipamentoFaseC', 'equipamento_fase_c'],
+] as const
+
+function lerMedicao(valor: unknown) {
+  const texto = typeof valor === 'number' ? String(valor) : typeof valor === 'string' ? valor.trim() : ''
+  const normalizado = texto.replace(/\s/g, '').replace(',', '.')
+  if (!/^\d+(\.\d+)?$/.test(normalizado)) return null
+  const numero = Number(normalizado)
+  if (!Number.isFinite(numero) || numero <= 0 || numero > 1000) return null
+  return numero
+}
+
+export async function updateEnsaioSessaoMedicoes(req: Request, res: Response) {
+  const ensaioId = typeof req.params.ensaioId === 'string' ? req.params.ensaioId.trim() : ''
+  const itens = Array.isArray(req.body?.medicoes) ? req.body.medicoes : []
+  if (!ensaioId) {
+    res.status(400).json({ error: 'Informe o ensaio.' })
+    return
+  }
+  if (!itens.length || itens.length > 40) {
+    res.status(400).json({ error: 'Informe as medições para salvar.' })
+    return
+  }
+
+  const atualizadas: Array<{ id: number; valores: number[] }> = []
+  for (const item of itens) {
+    const id = Number(item?.id)
+    if (!Number.isInteger(id) || id <= 0) {
+      res.status(400).json({ error: 'Uma das medições é inválida.' })
+      return
+    }
+    const valores: number[] = []
+    for (const [campo] of CAMPOS_MEDICAO) {
+      const numero = lerMedicao(item?.[campo])
+      if (numero == null) {
+        res.status(400).json({ error: 'Informe cada leitura com um número maior que zero.' })
+        return
+      }
+      valores.push(numero)
+    }
+    atualizadas.push({ id, valores })
+  }
+
+  const ids = atualizadas.map((item) => item.id)
+  const existentes = await query<{ id: number }>(
+    `SELECT id
+     FROM analisador_tensao_ensaio_medicoes
+     WHERE ensaio_id = $1 AND id = ANY($2::int[])`,
+    [ensaioId, ids],
+  )
+  if (existentes.rows.length !== ids.length) {
+    res.status(400).json({ error: 'Uma das medições não pertence a este ensaio.' })
+    return
+  }
+
+  const client = await pool.connect()
+  try {
+    await client.query('BEGIN')
+    for (const item of atualizadas) {
+      await client.query(
+        `UPDATE analisador_tensao_ensaio_medicoes
+         SET padrao_fase_a = $3,
+             padrao_fase_b = $4,
+             padrao_fase_c = $5,
+             equipamento_fase_a = $6,
+             equipamento_fase_b = $7,
+             equipamento_fase_c = $8
+         WHERE id = $1 AND ensaio_id = $2`,
+        [item.id, ensaioId, ...item.valores],
+      )
+    }
+    await client.query('COMMIT')
+  } catch (error) {
+    await client.query('ROLLBACK')
+    throw error
+  } finally {
+    client.release()
+  }
+
+  await writeAuditLog(req, {
+    action: 'update',
+    entityType: 'analisador_tensao',
+    entityId: ensaioId,
+    summary: `Medições do ensaio ${ensaioId} editadas`,
+    newData: { ensaioId, medicoes: atualizadas.length },
+  })
+
+  await getEnsaioSessaoMedicoes(req, res)
 }
 
 export async function deleteEnsaioRealizado(req: Request, res: Response) {

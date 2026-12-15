@@ -1806,6 +1806,7 @@ export function AnalisadoresTensaoPanel({
         ensaioId={selectedEnsaio?.ensaioId ?? null}
         numeroSerie={selectedEnsaio?.numeroSerie ?? null}
         onClose={() => setSelectedEnsaio(null)}
+        onSaved={() => void loadEnsaiosRealizados()}
       />
       <AnalisadorAnaliseModal
         ensaioId={selectedAnalise?.ensaioId ?? null}

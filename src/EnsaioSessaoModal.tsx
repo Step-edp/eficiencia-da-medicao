@@ -6,6 +6,7 @@ type EnsaioSessaoModalProps = {
   ensaioId: string | null
   numeroSerie: string | null
   onClose: () => void
+  onSaved?: () => void
 }
 
 function formatFase(value: string) {
@@ -31,15 +32,34 @@ function leituraForaDoLimite(padrao: string, equipamento: string) {
   return Math.abs((equipamentoNumero - padraoNumero) / padraoNumero) > LIMITE_ERRO
 }
 
-export function EnsaioSessaoModal({ ensaioId, numeroSerie, onClose }: EnsaioSessaoModalProps) {
+const CAMPOS_EDITAVEIS = [
+  'padraoFaseA',
+  'padraoFaseB',
+  'padraoFaseC',
+  'equipamentoFaseA',
+  'equipamentoFaseB',
+  'equipamentoFaseC',
+] as const
+
+type CampoEditavel = (typeof CAMPOS_EDITAVEIS)[number]
+
+function valorEditavel(valor: string) {
+  return formatFase(valor)
+}
+
+export function EnsaioSessaoModal({ ensaioId, numeroSerie, onClose, onSaved }: EnsaioSessaoModalProps) {
   const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [editing, setEditing] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [medicoes, setMedicoes] = useState<EnsaioSessaoMedicaoRecord[]>([])
+  const [rascunho, setRascunho] = useState<Record<number, Record<CampoEditavel, string>>>({})
 
   useEffect(() => {
     if (!ensaioId) return
     setLoading(true)
     setError(null)
+    setEditing(false)
     setMedicoes([])
 
     api
@@ -76,6 +96,45 @@ export function EnsaioSessaoModal({ ensaioId, numeroSerie, onClose }: EnsaioSess
     [medicoes],
   )
 
+  const iniciarEdicao = () => {
+    const proximo: Record<number, Record<CampoEditavel, string>> = {}
+    for (const row of medicoes) {
+      proximo[row.id] = {
+        padraoFaseA: valorEditavel(row.padraoFaseA),
+        padraoFaseB: valorEditavel(row.padraoFaseB),
+        padraoFaseC: valorEditavel(row.padraoFaseC),
+        equipamentoFaseA: valorEditavel(row.equipamentoFaseA),
+        equipamentoFaseB: valorEditavel(row.equipamentoFaseB),
+        equipamentoFaseC: valorEditavel(row.equipamentoFaseC),
+      }
+    }
+    setRascunho(proximo)
+    setError(null)
+    setEditing(true)
+  }
+
+  const salvarEdicao = async () => {
+    if (!ensaioId) return
+    setSaving(true)
+    setError(null)
+    try {
+      const { medicoes: rows } = await api.updateEnsaioSessaoMedicoes(
+        ensaioId,
+        medicoes.map((row) => ({
+          id: row.id,
+          ...rascunho[row.id],
+        })),
+      )
+      setMedicoes(numeroSerie ? rows.filter((row) => row.numeroSerie === numeroSerie) : rows)
+      setEditing(false)
+      onSaved?.()
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Não foi possível salvar as medições.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
   if (!ensaioId) return null
 
   return createPortal(
@@ -87,6 +146,40 @@ export function EnsaioSessaoModal({ ensaioId, numeroSerie, onClose }: EnsaioSess
         aria-labelledby="ensaio-sessao-modal-title"
         onClick={(event) => event.stopPropagation()}
       >
+        {medicoes.length ? (
+          <button
+            type="button"
+            className="icon-button ensaio-medicao-editar"
+            onClick={() => (editing ? void salvarEdicao() : iniciarEdicao())}
+            disabled={loading || saving}
+            aria-label={editing ? 'Salvar medições' : 'Editar medições'}
+            title={editing ? 'Salvar medições' : 'Editar medições'}
+          >
+            {editing ? (
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M5 12.5l4.5 4.5L19 7"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            ) : (
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3z"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinejoin="round"
+                />
+                <path d="M13.5 6.5l3 3" fill="none" stroke="currentColor" strokeWidth="2" />
+              </svg>
+            )}
+          </button>
+        ) : null}
         <button
           type="button"
           className="icon-button schedule-slot-modal-close"
@@ -111,13 +204,22 @@ export function EnsaioSessaoModal({ ensaioId, numeroSerie, onClose }: EnsaioSess
 
         {loading ? (
           <p className="entrada-panel-empty">Carregando medições...</p>
-        ) : error ? (
-          <div className="login-feedback error" role="alert">
-            {error}
-          </div>
-        ) : medicoes.length ? (
+        ) : !medicoes.length ? (
+          error ? (
+            <div className="login-feedback error" role="alert">
+              {error}
+            </div>
+          ) : (
+            <p className="entrada-panel-empty">Nenhuma medição encontrada.</p>
+          )
+        ) : (
           <>
-            {medicoesFora.length ? (
+            {error ? (
+              <div className="login-feedback error" role="alert">
+                {error}
+              </div>
+            ) : null}
+            {medicoesFora.length && !editing ? (
               <p className="ensaio-medicao-fora-nota" role="status">
                 Fora do limite de ±1% em relação ao padrão:{' '}
                 {medicoesFora.map((item) => item.texto).join('; ')}.
@@ -139,34 +241,69 @@ export function EnsaioSessaoModal({ ensaioId, numeroSerie, onClose }: EnsaioSess
                 </tr>
               </thead>
               <tbody>
-                {medicoes.map((row) => (
-                  <tr key={`${row.numeroSerie}-${row.voltage}-${row.testeNumero}`}>
-                    {numeroSerie ? null : <td>{row.numeroSerie}</td>}
-                    <td>{row.voltage}</td>
-                    <td>{row.testeNumero}</td>
-                    <td>{formatFase(row.padraoFaseA)}</td>
-                    <td>{formatFase(row.padraoFaseB)}</td>
-                    <td>{formatFase(row.padraoFaseC)}</td>
-                    {FASES_EQUIPAMENTO.map((fase) => {
-                      const fora = leituraForaDoLimite(row[fase.padrao], row[fase.equipamento])
-                      return (
-                        <td
-                          key={fase.label}
-                          className={fora ? 'ensaio-medicao-fora' : undefined}
-                          title={fora ? 'Fora do limite de ±1% em relação ao padrão desta fase' : undefined}
-                        >
-                          {formatFase(row[fase.equipamento])}
-                        </td>
-                      )
-                    })}
-                  </tr>
-                ))}
+                {medicoes.map((row) => {
+                  const campos: CampoEditavel[] = [
+                    'padraoFaseA',
+                    'padraoFaseB',
+                    'padraoFaseC',
+                    'equipamentoFaseA',
+                    'equipamentoFaseB',
+                    'equipamentoFaseC',
+                  ]
+                  return (
+                    <tr key={row.id}>
+                      {numeroSerie ? null : <td>{row.numeroSerie}</td>}
+                      <td>{row.voltage}</td>
+                      <td>{row.testeNumero}</td>
+                      {campos.map((campo) => {
+                        const fase = FASES_EQUIPAMENTO.find(
+                          (item) => item.padrao === campo || item.equipamento === campo,
+                        )
+                        const padrao = fase
+                          ? editing
+                            ? (rascunho[row.id]?.[fase.padrao] ?? row[fase.padrao]).replace(',', '.')
+                            : row[fase.padrao]
+                          : ''
+                        const equipamento = fase
+                          ? editing
+                            ? (rascunho[row.id]?.[fase.equipamento] ?? row[fase.equipamento]).replace(',', '.')
+                            : row[fase.equipamento]
+                          : ''
+                        const fora = fase ? leituraForaDoLimite(padrao, equipamento) : false
+                        const ehEquipamento = fase?.equipamento === campo
+                        return (
+                          <td
+                            key={campo}
+                            className={ehEquipamento && fora ? 'ensaio-medicao-fora' : undefined}
+                            title={ehEquipamento && fora ? 'Fora do limite de ±1% em relação ao padrão desta fase' : undefined}
+                          >
+                            {editing ? (
+                              <input
+                                className="ensaio-medicao-input"
+                                value={rascunho[row.id]?.[campo] ?? ''}
+                                inputMode="decimal"
+                                aria-label={`${row.voltage} teste ${row.testeNumero} ${campo}`}
+                                disabled={saving}
+                                onChange={(event) =>
+                                  setRascunho((atual) => ({
+                                    ...atual,
+                                    [row.id]: { ...atual[row.id], [campo]: event.target.value },
+                                  }))
+                                }
+                              />
+                            ) : (
+                              formatFase(row[campo])
+                            )}
+                          </td>
+                        )
+                      })}
+                    </tr>
+                  )
+                })}
               </tbody>
             </table>
           </div>
           </>
-        ) : (
-          <p className="entrada-panel-empty">Nenhuma medição encontrada.</p>
         )}
 
         <div className="ensaios-block-modal-actions">

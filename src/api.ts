@@ -821,6 +821,7 @@ export type EnsaioSessaoRecord = {
 }
 
 export type EnsaioSessaoMedicaoRecord = EnsaioMedicaoRecord & {
+  id: number
   numeroSerie: string
   realizadoPor?: string
 }
@@ -2940,6 +2941,22 @@ export const api = {
   getEnsaioSessaoMedicoes: (ensaioId: string) =>
     request<{ ensaioId: string; medicoes: EnsaioSessaoMedicaoRecord[] }>(
       `/api/analisadores-tensao/ensaios/${ensaioId}`,
+    ),
+  updateEnsaioSessaoMedicoes: (
+    ensaioId: string,
+    medicoes: Array<{
+      id: number
+      padraoFaseA: string
+      padraoFaseB: string
+      padraoFaseC: string
+      equipamentoFaseA: string
+      equipamentoFaseB: string
+      equipamentoFaseC: string
+    }>,
+  ) =>
+    request<{ ensaioId: string; medicoes: EnsaioSessaoMedicaoRecord[] }>(
+      `/api/analisadores-tensao/ensaios/${encodeURIComponent(ensaioId)}/medicoes`,
+      { method: 'PUT', body: JSON.stringify({ medicoes }) },
     ),
   deleteEnsaioRealizado: (ensaioId: string, numeroSerie: string) => {
     const search = new URLSearchParams({ numeroSerie })

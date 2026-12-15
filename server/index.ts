@@ -178,6 +178,7 @@ import {
   listEnsaiosRealizados,
   decidirEnsaioAnalisador,
   getEnsaioSessaoMedicoes,
+  updateEnsaioSessaoMedicoes,
   deleteEnsaioRealizado,
   exportEnsaiosExcel,
 } from './routes/analisadores-tensao.js'
@@ -842,6 +843,12 @@ async function start() {
   )
   app.get('/api/analisadores-tensao/ensaios/excel', requireAuth, exportEnsaiosExcel)
   app.get('/api/analisadores-tensao/ensaios/:ensaioId', requireAuth, getEnsaioSessaoMedicoes)
+  app.put(
+    '/api/analisadores-tensao/ensaios/:ensaioId/medicoes',
+    requireAuth,
+    rejectLabMedicaoViewOnlyMutations,
+    updateEnsaioSessaoMedicoes,
+  )
   app.delete(
     '/api/analisadores-tensao/ensaios/:ensaioId',
     requireAuth,

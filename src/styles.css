@@ -6401,6 +6401,26 @@ button {
   font-size: 0.92rem;
 }
 
+.ensaio-medicao-editar {
+  position: absolute;
+  top: 12px;
+  right: 58px;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+}
+
+.ensaio-medicao-input {
+  width: 78px;
+  padding: 4px 6px;
+  border: 1px solid rgba(158, 183, 203, 0.45);
+  border-radius: 8px;
+  background: rgba(4, 22, 38, 0.72);
+  color: inherit;
+  font: inherit;
+  text-align: right;
+}
+
 .data-table td.ensaio-analise-merged {
   background: rgba(24, 216, 240, 0.08);
   text-align: center;
