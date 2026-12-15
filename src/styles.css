@@ -9859,11 +9859,13 @@ input[type='file'] {
   color: var(--text-soft);
 }
 
-.alinhamento-manutencao {
+.alinhamento-ano-table td.alinhamento-manutencao {
   color: #e2b15a;
   font-weight: 600;
-  font-size: 0.78rem;
-  line-height: 1.25;
+  font-size: 0.64rem;
+  line-height: 1.15;
+  overflow-wrap: normal;
+  word-break: normal;
 }
 
 .alinhamento-posicoes-table {
