@@ -27,6 +27,7 @@ export type AnalisadorLaudoPdfInput = {
   instrumento: string
   dataCalibracao: string | null
   realizadoPor: string
+  aprovadoPor: string
   certificado: CertificadoCalibracao
 }
 
@@ -297,7 +298,7 @@ export function sendAnalisadorLaudoPdf(res: Response, laudo: AnalisadorLaudoPdfI
   const signW = (CONTENT_WIDTH - signGap * 2) / 3
   const signs = [
     { label: 'REALIZADO POR', value: laudo.realizadoPor },
-    { label: 'APROVADO POR', value: PADRAO_CALIBRACAO.aprovadoPor },
+    { label: 'APROVADO POR', value: laudo.aprovadoPor },
     { label: 'DATA DA CALIBRAÇÃO', value: formatIsoDate(laudo.dataCalibracao) },
   ]
   signs.forEach((sign, index) => {

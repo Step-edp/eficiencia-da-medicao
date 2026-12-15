@@ -663,6 +663,14 @@ async function loadAnalisadorCertificado(
      LIMIT 1`,
     [id, latest.rows[0].ensaio_id],
   )
+  const aprovador = await query<{ name: string | null }>(
+    `SELECT u.name
+     FROM analisador_tensao_ensaio_aprovacoes ap
+     JOIN users u ON u.id = ap.decided_by_user_id
+     WHERE ap.analisador_id = $1 AND ap.ensaio_id = $2 AND ap.status = 'Aprovado'
+     LIMIT 1`,
+    [id, latest.rows[0].ensaio_id],
+  )
 
   return {
     ok: true,
@@ -681,6 +689,7 @@ async function loadAnalisadorCertificado(
         responsavel.rows[0]?.created_by_name,
         responsavel.rows[0]?.created_by_registration,
       ),
+      aprovadoPor: aprovador.rows[0]?.name?.trim() || '—',
       certificado,
     },
   }
