@@ -241,7 +241,9 @@ export function EnsaioSessaoModal({ ensaioId, numeroSerie, onClose, onSaved }: E
                 </tr>
               </thead>
               <tbody>
-                {medicoes.map((row) => {
+                {medicoes.map((row, index) => {
+                  const anterior = medicoes[index - 1]
+                  const divisoria = Boolean(anterior && anterior.voltage !== row.voltage)
                   const campos: CampoEditavel[] = [
                     'padraoFaseA',
                     'padraoFaseB',
@@ -251,7 +253,7 @@ export function EnsaioSessaoModal({ ensaioId, numeroSerie, onClose, onSaved }: E
                     'equipamentoFaseC',
                   ]
                   return (
-                    <tr key={row.id}>
+                    <tr key={row.id} className={divisoria ? 'ensaio-medicao-divisoria' : undefined}>
                       {numeroSerie ? null : <td>{row.numeroSerie}</td>}
                       <td>{row.voltage}</td>
                       <td>{row.testeNumero}</td>
