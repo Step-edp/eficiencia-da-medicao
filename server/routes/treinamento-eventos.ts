@@ -174,10 +174,28 @@ const EVENTO_SQL = `SELECT id, treinamento_id,
             share_token, revisao_id, created_at
      FROM treinamento_eventos`
 
+function matriculaIgual(inscrita: string, usuario: string) {
+  const limpa = (valor: string) => valor.trim().replace(/\s+/g, '').toLowerCase()
+  return limpa(inscrita) !== '' && limpa(inscrita) === limpa(usuario)
+}
+
+function eventoConcluido(data: string, horario: string) {
+  const partes = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Sao_Paulo',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date())
+  const ler = (tipo: Intl.DateTimeFormatPartTypes) => partes.find((parte) => parte.type === tipo)?.value ?? ''
+  const agora = `${ler('year')}-${ler('month')}-${ler('day')}T${ler('hour').padStart(2, '0')}:${ler('minute').padStart(2, '0')}`
+  return `${data}T${horario}` <= agora
+}
+
 async function anexarConteudo(req: Request, eventos: Awaited<ReturnType<typeof montarEventos>>) {
-  if (!(await podeVerMaterial(req))) {
-    return eventos.map((evento) => ({ ...evento, conteudo: null }))
-  }
+  const verMaterial = await podeVerMaterial(req)
   const ids = [...new Set(eventos.map((evento) => evento.revisaoId).filter((id): id is number => !!id))]
   if (!ids.length) return eventos.map((evento) => ({ ...evento, conteudo: null }))
   const revisoes = await query<{
@@ -214,10 +232,14 @@ async function anexarConteudo(req: Request, eventos: Awaited<ReturnType<typeof m
       },
     ]),
   )
-  return eventos.map((evento) => ({
-    ...evento,
-    conteudo: evento.revisaoId ? (mapa.get(evento.revisaoId) ?? null) : null,
-  }))
+  const matricula = req.user?.registration ?? ''
+  return eventos.map((evento) => {
+    const conteudo = evento.revisaoId ? (mapa.get(evento.revisaoId) ?? null) : null
+    if (verMaterial) return { ...evento, conteudo }
+    const inscrito = evento.checkins.some((pessoa) => matriculaIgual(pessoa.matricula, matricula))
+    const liberado = Boolean(conteudo && inscrito && eventoConcluido(evento.data, evento.horario))
+    return { ...evento, conteudo: liberado ? conteudo : null }
+  })
 }
 
 export async function listTreinamentoEventos(req: Request, res: Response) {

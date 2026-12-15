@@ -251,9 +251,9 @@ function EventoCard({
         </div>
       </header>
 
-      {podeAplicar && evento.conteudo ? (
+      {evento.conteudo ? (
         <div className="treinamento-bloco">
-          <h4>Conteúdo aplicado nesta turma</h4>
+          <h4>{podeAplicar ? 'Conteúdo aplicado nesta turma' : 'Material do treinamento'}</h4>
           <p>
             <strong>{evento.conteudo.name}</strong>
           </p>

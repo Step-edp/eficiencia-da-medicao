@@ -704,7 +704,11 @@ export function TreinamentoPanel({ podeAplicar = false }: { podeAplicar?: boolea
                         {autor ? ` · ${autor}` : ''}
                       </p>
                     ) : null}
-                    {podeAplicar && item.arquivos.length ? (
+                    {item.arquivos.length ? (
+                      <>
+                        {podeAplicar ? null : (
+                          <p className="field-hint">Material liberado após a conclusão do evento.</p>
+                        )}
                       <ul className="treinamento-arquivos">
                         {item.arquivos.map((arquivo) => (
                           <li key={arquivo.id}>
@@ -722,6 +726,7 @@ export function TreinamentoPanel({ podeAplicar = false }: { podeAplicar?: boolea
                           </li>
                         ))}
                       </ul>
+                      </>
                     ) : null}
                     {podeAplicar ? (
                       <button

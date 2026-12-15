@@ -95,7 +95,53 @@ function mapTreinamento(row: TreinamentoRow) {
   }
 }
 
-export async function listTreinamentos(_req: Request, res: Response) {
+const EVENTO_CONCLUIDO_SQL = `e.horario ~ '^[0-2][0-9]:[0-5][0-9]$'
+  AND (e.realizado_em + e.horario::time) <= (NOW() AT TIME ZONE 'America/Sao_Paulo')`
+
+const MATRICULA_INSCRITA_SQL = `lower(regexp_replace(trim(c.matricula), '\\s+', '', 'g'))
+  = lower(regexp_replace(trim(u.registration), '\\s+', '', 'g'))`
+
+async function arquivosLiberadosParaInscrito(userId: string) {
+  const result = await query<{ treinamento_id: number; id: number; name: string }>(
+    `SELECT DISTINCT e.treinamento_id, a.id, a.attachment_name AS name
+     FROM treinamento_evento_checkins c
+     JOIN treinamento_eventos e ON e.id = c.evento_id
+     JOIN users u ON u.id = $1
+     JOIN treinamento_revisao_arquivos ra ON ra.revisao_id = e.revisao_id
+     JOIN treinamento_arquivos a ON a.id = ra.arquivo_id
+     WHERE ${MATRICULA_INSCRITA_SQL}
+       AND ${EVENTO_CONCLUIDO_SQL}
+     ORDER BY a.id`,
+    [userId],
+  )
+  const porTreinamento = new Map<number, TreinamentoArquivo[]>()
+  for (const row of result.rows) {
+    const lista = porTreinamento.get(row.treinamento_id) ?? []
+    lista.push({ id: row.id, name: row.name })
+    porTreinamento.set(row.treinamento_id, lista)
+  }
+  return porTreinamento
+}
+
+async function inscritoPodeBaixar(req: Request, arquivoId: number) {
+  if (!req.user?.id) return false
+  const result = await query<{ ok: number }>(
+    `SELECT 1 AS ok
+     FROM treinamento_arquivos a
+     JOIN treinamento_revisao_arquivos ra ON ra.arquivo_id = a.id
+     JOIN treinamento_eventos e ON e.revisao_id = ra.revisao_id
+     JOIN treinamento_evento_checkins c ON c.evento_id = e.id
+     JOIN users u ON u.id = $2
+     WHERE a.id = $1
+       AND ${MATRICULA_INSCRITA_SQL}
+       AND ${EVENTO_CONCLUIDO_SQL}
+     LIMIT 1`,
+    [arquivoId, req.user.id],
+  )
+  return result.rows.length > 0
+}
+
+export async function listTreinamentos(req: Request, res: Response) {
   const result = await query<TreinamentoRow>(
     `SELECT t.id, t.name, t.description, t.audience, t.cover_photo, t.created_at,
             u.name AS created_by_name,
@@ -138,12 +184,13 @@ export async function listTreinamentos(_req: Request, res: Response) {
      GROUP BY t.id, u.name, u.registration
      ORDER BY t.created_at DESC, t.id DESC`,
   )
-  const verMaterial = await podeVerMaterial(_req)
+  const verMaterial = await podeVerMaterial(req)
+  const liberados = !verMaterial && req.user?.id ? await arquivosLiberadosParaInscrito(req.user.id) : null
   res.json({
     treinamentos: result.rows.map((row) => {
       const treinamento = mapTreinamento(row)
       if (!verMaterial) {
-        treinamento.arquivos = []
+        treinamento.arquivos = liberados?.get(row.id) ?? []
         treinamento.createdByName = ''
         treinamento.createdByRegistration = ''
         treinamento.createdAt = ''
@@ -568,15 +615,15 @@ export async function listTreinamentoHistorico(req: Request, res: Response) {
 }
 
 export async function downloadTreinamentoArquivo(req: Request, res: Response) {
-  if (!(await podeVerMaterial(req))) {
-    res.status(403).json({
-      error: 'O material do treinamento é visível só para o backoffice e o administrador.',
-    })
-    return
-  }
   const id = Number(req.params.arquivoId)
   if (!Number.isInteger(id) || id <= 0) {
     res.status(400).json({ error: 'Identificador inválido.' })
+    return
+  }
+  if (!(await podeVerMaterial(req)) && !(await inscritoPodeBaixar(req, id))) {
+    res.status(403).json({
+      error: 'O material fica disponível para quem se inscreveu, depois que o evento termina.',
+    })
     return
   }
 
