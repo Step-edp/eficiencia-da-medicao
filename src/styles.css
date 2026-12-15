@@ -9895,6 +9895,39 @@ input[type='file'] {
   margin: 0;
 }
 
+.alinhamento-escolha {
+  display: grid;
+  gap: 8px;
+}
+
+.alinhamento-equipamento-opcao {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid rgba(158, 183, 203, 0.28);
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.alinhamento-equipamento-opcao small {
+  color: var(--text-soft);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.alinhamento-equipamento-opcao.is-selected {
+  border-color: rgba(24, 216, 240, 0.5);
+  background: rgba(24, 216, 240, 0.1);
+}
+
 .alinhamento-equipamento-fieldset {
   border: 1px solid #d7dce3;
   border-radius: 8px;

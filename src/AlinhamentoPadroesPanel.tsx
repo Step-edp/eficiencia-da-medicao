@@ -151,6 +151,7 @@ export function AlinhamentoPadroesPanel({ readOnly = false }: { readOnly?: boole
   const [saving, setSaving] = useState(false)
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null)
   const [mesAberto, setMesAberto] = useState<number | null>(null)
+  const [equipamentoAberto, setEquipamentoAberto] = useState<string | null>(null)
   const [drafts, setDrafts] = useState<EquipamentoDraft[]>([])
   const [equipamentoForm, setEquipamentoForm] = useState({ identificacao: '', codigo: '' })
   const [referencia, setReferencia] = useState<ReferenciaDraft>(emptyReferencia)
@@ -193,6 +194,7 @@ export function AlinhamentoPadroesPanel({ readOnly = false }: { readOnly?: boole
 
   function abrirMes(mes: number) {
     setMesAberto(mes)
+    setEquipamentoAberto(null)
     setDrafts(
       equipamentos.map((item) =>
         draftFromMedicao(
@@ -225,33 +227,31 @@ export function AlinhamentoPadroesPanel({ readOnly = false }: { readOnly?: boole
 
   async function salvarMedicoes(event: FormEvent) {
     event.preventDefault()
-    if (mesAberto == null) return
+    if (mesAberto == null || !equipamentoAberto) return
     const itens = drafts.map((draft) => {
       const posicoes = draft.posicoes
         .map((posicao, index) => ({ posicao: index + 1, ...posicao }))
         .filter((posicao) => posicao.nominal.trim() || posicao.indutiva.trim() || posicao.pequena.trim())
       return { draft, posicoes }
     })
-    const incompleta = itens.find(
-      (item) =>
-        item.draft.modo === 'medir' &&
-        item.posicoes.some(
-          (posicao) => !posicao.nominal.trim() || !posicao.indutiva.trim() || !posicao.pequena.trim(),
-        ),
-    )
-    if (incompleta) {
+    const item = itens.find((entry) => entry.draft.equipamentoId === equipamentoAberto)
+    if (!item) return
+    const equipamento = equipamentos.find((entry) => entry.id === equipamentoAberto)
+    const nome = equipamento ? equipamentoLabel(equipamento) : 'o equipamento'
+    if (
+      item.draft.modo === 'medir' &&
+      item.posicoes.some((posicao) => !posicao.nominal.trim() || !posicao.indutiva.trim() || !posicao.pequena.trim())
+    ) {
       setFeedback({
         type: 'error',
         message: 'Preencha Nominal, Indutiva e Pequena em cada posição iniciada.',
       })
       return
     }
-    const semMedicao = itens.find((item) => item.draft.modo === 'medir' && !item.posicoes.length)
-    if (semMedicao) {
-      const equipamento = equipamentos.find((item) => item.id === semMedicao.draft.equipamentoId)
+    if (item.draft.modo === 'medir' && !item.posicoes.length) {
       setFeedback({
         type: 'error',
-        message: `Informe ao menos uma posição de ${equipamento ? equipamentoLabel(equipamento) : 'cada equipamento'}, ou marque Em manutenção.`,
+        message: `Informe ao menos uma posição de ${nome}, ou marque Em manutenção.`,
       })
       return
     }
@@ -262,15 +262,31 @@ export function AlinhamentoPadroesPanel({ readOnly = false }: { readOnly?: boole
       const data = await api.saveAlinhamentoMedicoes({
         ano,
         mes: mesAberto,
-        itens: itens.map((item) => ({
-          equipamentoId: item.draft.equipamentoId,
-          emManutencao: item.draft.modo === 'manutencao',
-          posicoes: item.draft.modo === 'manutencao' ? [] : item.posicoes,
-        })),
+        itens: [
+          {
+            equipamentoId: item.draft.equipamentoId,
+            emManutencao: item.draft.modo === 'manutencao',
+            posicoes: item.draft.modo === 'manutencao' ? [] : item.posicoes,
+          },
+        ],
       })
       setSnapshot(data)
-      setMesAberto(null)
-      setFeedback({ type: 'success', message: `Medições de ${MESES[mesAberto - 1]} de ${ano} registradas.` })
+      const salva = data.medicoes.find(
+        (medicao) =>
+          medicao.equipamentoId === item.draft.equipamentoId && medicao.ano === ano && medicao.mes === mesAberto,
+      )
+      setDrafts((current) =>
+        current.map((draft) =>
+          draft.equipamentoId === item.draft.equipamentoId
+            ? draftFromMedicao(
+                salva,
+                draft.equipamentoId,
+                quantidadePosicoes(equipamento?.codigo ?? ''),
+              )
+            : draft,
+        ),
+      )
+      setFeedback({ type: 'success', message: `Medições de ${nome} salvas.` })
     } catch (error) {
       setFeedback({
         type: 'error',
@@ -430,7 +446,30 @@ export function AlinhamentoPadroesPanel({ readOnly = false }: { readOnly?: boole
               Medições de {MESES[mesAberto - 1]} de {ano}
             </h3>
           </div>
-          {drafts.map((draft) => {
+          <p className="full-width alinhamento-legenda">Escolha um equipamento. O salvamento grava só esse equipamento.</p>
+          <div className="alinhamento-escolha full-width">
+            {equipamentos.map((item) => {
+              const medicao = medicoesPorChave.get(medicaoKey(item.id, ano, mesAberto))
+              const situacao = !medicao ? 'A medir' : medicao.emManutencao ? 'Em manutenção' : 'Medido'
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`alinhamento-equipamento-opcao${equipamentoAberto === item.id ? ' is-selected' : ''}`}
+                  onClick={() => {
+                    setEquipamentoAberto(item.id)
+                    setFeedback(null)
+                  }}
+                >
+                  <span>{equipamentoLabel(item)}</span>
+                  <small>{situacao}</small>
+                </button>
+              )
+            })}
+          </div>
+          {drafts
+            .filter((draft) => draft.equipamentoId === equipamentoAberto)
+            .map((draft) => {
             const equipamento = equipamentos.find((item) => item.id === draft.equipamentoId)
             if (!equipamento) return null
             return (
@@ -495,8 +534,8 @@ export function AlinhamentoPadroesPanel({ readOnly = false }: { readOnly?: boole
             <button type="button" className="alinhamento-chip" onClick={() => setMesAberto(null)}>
               Voltar
             </button>
-            <button type="submit" className="alinhamento-chip alinhamento-chip-action" disabled={saving}>
-              {saving ? 'Salvando...' : 'Salvar medições'}
+            <button type="submit" className="alinhamento-chip alinhamento-chip-action" disabled={saving || !equipamentoAberto}>
+              {saving ? 'Salvando...' : 'Salvar este equipamento'}
             </button>
           </div>
         </form>
