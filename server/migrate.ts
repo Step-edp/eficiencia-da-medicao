@@ -3,6 +3,7 @@ import { alignSchedulesCsdFromExistingDemms } from './demm-csd-alignment.js'
 import { ensureMeterRegistryFromSchedules } from './ensure-meter-registry.js'
 import { ensureFillingDeviationsFromSchedules } from './filling-deviations.js'
 import { seedAlinhamentoPadroes } from './alinhamento-padroes-seed.js'
+import { cadastrarAnalisadoresFaltantes } from './analisador-cadastro-faltante.js'
 
 const CRITICAL_COLUMNS = [
   `ALTER TABLE meter_schedules ADD COLUMN IF NOT EXISTS scheduling_notes TEXT NOT NULL DEFAULT ''`,
@@ -1959,6 +1960,7 @@ export async function migrate() {
     CREATE INDEX IF NOT EXISTS idx_gc_destinacoes_imported ON gc_destinacoes (imported_at DESC)
   `)
   await corrigirCertificadosVm100800()
+  await cadastrarAnalisadoresFaltantes()
 }
 
 /** Primeira calibração VM1_2024; a deste ano segue VM2_2026, com o mesmo número. Não mexe na aprovação. */
