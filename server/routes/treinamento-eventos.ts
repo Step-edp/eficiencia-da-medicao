@@ -28,6 +28,7 @@ type EventoRow = {
   treinamento_id: number
   data: string
   horario: string
+  horario_fim: string
   modalidade: 'presencial' | 'online'
   aplicador_nome: string
   aplicador_matricula: string
@@ -150,6 +151,7 @@ async function montarEventos(rows: EventoRow[]) {
     treinamentoId: row.treinamento_id,
     data: row.data,
     horario: row.horario,
+    horarioFim: row.horario_fim || row.horario,
     modalidade: row.modalidade,
     aplicadorNome: row.aplicador_nome,
     aplicadorMatricula: row.aplicador_matricula,
@@ -170,7 +172,7 @@ async function montarEventos(rows: EventoRow[]) {
 
 const EVENTO_SQL = `SELECT id, treinamento_id,
             to_char(realizado_em, 'YYYY-MM-DD') AS data,
-            horario, modalidade, aplicador_nome, aplicador_matricula,
+            horario, horario_fim, modalidade, aplicador_nome, aplicador_matricula,
             share_token, revisao_id, created_at
      FROM treinamento_eventos`
 
@@ -179,7 +181,7 @@ function matriculaIgual(inscrita: string, usuario: string) {
   return limpa(inscrita) !== '' && limpa(inscrita) === limpa(usuario)
 }
 
-function eventoConcluido(data: string, horario: string) {
+function eventoConcluido(data: string, horario: string, horarioFim?: string | null) {
   const partes = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'America/Sao_Paulo',
     year: 'numeric',
@@ -191,7 +193,8 @@ function eventoConcluido(data: string, horario: string) {
   }).formatToParts(new Date())
   const ler = (tipo: Intl.DateTimeFormatPartTypes) => partes.find((parte) => parte.type === tipo)?.value ?? ''
   const agora = `${ler('year')}-${ler('month')}-${ler('day')}T${ler('hour').padStart(2, '0')}:${ler('minute').padStart(2, '0')}`
-  return `${data}T${horario}` <= agora
+  const fim = horarioFim && HORARIO.test(horarioFim) ? horarioFim : horario
+  return `${data}T${fim}` <= agora
 }
 
 async function anexarConteudo(req: Request, eventos: Awaited<ReturnType<typeof montarEventos>>) {
@@ -237,7 +240,9 @@ async function anexarConteudo(req: Request, eventos: Awaited<ReturnType<typeof m
     const conteudo = evento.revisaoId ? (mapa.get(evento.revisaoId) ?? null) : null
     if (verMaterial) return { ...evento, conteudo }
     const inscrito = evento.checkins.some((pessoa) => matriculaIgual(pessoa.matricula, matricula))
-    const liberado = Boolean(conteudo && inscrito && eventoConcluido(evento.data, evento.horario))
+    const liberado = Boolean(
+      conteudo && inscrito && eventoConcluido(evento.data, evento.horario, evento.horarioFim),
+    )
     return { ...evento, conteudo: liberado ? conteudo : null }
   })
 }
@@ -261,6 +266,7 @@ export async function createTreinamentoEvento(req: Request, res: Response) {
   const treinamentoId = inteiro(req.params.treinamentoId)
   const data = typeof req.body?.data === 'string' ? req.body.data.trim() : ''
   const horario = typeof req.body?.horario === 'string' ? req.body.horario.trim() : ''
+  const horarioFim = typeof req.body?.horarioFim === 'string' ? req.body.horarioFim.trim() : ''
   const modalidade = req.body?.modalidade === 'online' ? 'online' : req.body?.modalidade === 'presencial' ? 'presencial' : ''
   const aplicadorNome = typeof req.body?.aplicadorNome === 'string' ? req.body.aplicadorNome.trim() : ''
   const aplicadorMatricula = typeof req.body?.aplicadorMatricula === 'string' ? req.body.aplicadorMatricula.trim() : ''
@@ -274,7 +280,15 @@ export async function createTreinamentoEvento(req: Request, res: Response) {
     return
   }
   if (!HORARIO.test(horario)) {
-    res.status(400).json({ error: 'Informe o horário do treinamento.' })
+    res.status(400).json({ error: 'Informe o horário de início.' })
+    return
+  }
+  if (!HORARIO.test(horarioFim)) {
+    res.status(400).json({ error: 'Informe o horário de fim.' })
+    return
+  }
+  if (horarioFim <= horario) {
+    res.status(400).json({ error: 'O horário de fim precisa ser depois do início.' })
     return
   }
   if (!modalidade) {
@@ -299,19 +313,19 @@ export async function createTreinamentoEvento(req: Request, res: Response) {
   const token = crypto.randomBytes(18).toString('base64url')
   const created = await query<EventoRow>(
     `INSERT INTO treinamento_eventos (
-       treinamento_id, revisao_id, realizado_em, horario, modalidade,
+       treinamento_id, revisao_id, realizado_em, horario, horario_fim, modalidade,
        aplicador_nome, aplicador_matricula, share_token, created_by_user_id
      )
      VALUES (
        $1,
        (SELECT id FROM treinamento_revisoes WHERE treinamento_id = $1 ORDER BY created_at DESC, id DESC LIMIT 1),
-       $2::date, $3, $4, $5, $6, $7, $8
+       $2::date, $3, $4, $5, $6, $7, $8, $9
      )
      RETURNING id, treinamento_id,
                to_char(realizado_em, 'YYYY-MM-DD') AS data,
-               horario, modalidade, aplicador_nome, aplicador_matricula,
+               horario, horario_fim, modalidade, aplicador_nome, aplicador_matricula,
                share_token, revisao_id, created_at`,
-    [treinamentoId, data, horario, modalidade, aplicadorNome, aplicadorMatricula, token, req.user?.id ?? null],
+    [treinamentoId, data, horario, horarioFim, modalidade, aplicadorNome, aplicadorMatricula, token, req.user?.id ?? null],
   )
   const evento = (await anexarConteudo(req, await montarEventos(created.rows)))[0]
 
@@ -319,8 +333,8 @@ export async function createTreinamentoEvento(req: Request, res: Response) {
     action: 'create',
     entityType: 'treinamento',
     entityId: String(treinamentoId),
-    summary: `Aplicação de treinamento em ${data} ${horario}`,
-    newData: { data, horario, modalidade, aplicadorNome, aplicadorMatricula },
+    summary: `Aplicação de treinamento em ${data} ${horario}–${horarioFim}`,
+    newData: { data, horario, horarioFim, modalidade, aplicadorNome, aplicadorMatricula },
   })
 
   res.status(201).json({ evento })
@@ -430,13 +444,14 @@ export async function getPublicTreinamentoCheckin(req: Request, res: Response) {
     treinamento_nome: string
     data: string
     horario: string
+    horario_fim: string
     modalidade: 'presencial' | 'online'
     aplicador_nome: string
     aplicador_matricula: string
   }>(
     `SELECT t.name AS treinamento_nome,
             to_char(e.realizado_em, 'YYYY-MM-DD') AS data,
-            e.horario, e.modalidade, e.aplicador_nome, e.aplicador_matricula
+            e.horario, e.horario_fim, e.modalidade, e.aplicador_nome, e.aplicador_matricula
      FROM treinamento_eventos e
      JOIN treinamentos t ON t.id = e.treinamento_id
      WHERE e.share_token = $1`,
@@ -451,6 +466,7 @@ export async function getPublicTreinamentoCheckin(req: Request, res: Response) {
     treinamento: row.treinamento_nome,
     data: row.data,
     horario: row.horario,
+    horarioFim: row.horario_fim || row.horario,
     modalidade: row.modalidade,
     aplicadorNome: row.aplicador_nome,
     aplicadorMatricula: row.aplicador_matricula,

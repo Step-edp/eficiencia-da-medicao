@@ -22,11 +22,17 @@ function formatarData(iso: string) {
   return `${dia}/${mes}/${ano}`
 }
 
-function situacao(data: string, horario: string) {
+function situacao(data: string, horario: string, horarioFim?: string | null) {
+  const limite = horarioFim && horarioFim > horario ? horarioFim : horario
   const [ano, mes, dia] = data.split('-').map(Number)
-  const [hora, minuto] = horario.split(':').map(Number)
+  const [hora, minuto] = limite.split(':').map(Number)
   const instante = new Date(ano, (mes || 1) - 1, dia || 1, hora || 0, minuto || 0)
   return instante.getTime() > Date.now() ? 'Programado' : 'Realizado'
+}
+
+function faixaHorario(inicio: string, fim?: string | null) {
+  if (!fim || fim === inicio) return inicio
+  return `${inicio} às ${fim}`
 }
 
 function hoje() {
@@ -160,7 +166,7 @@ function EventoCard({
   const [enviandoLista, setEnviandoLista] = useState(false)
   const [copiado, setCopiado] = useState(false)
   const link = linkCheckin(evento.shareToken)
-  const estado = situacao(evento.data, evento.horario)
+  const estado = situacao(evento.data, evento.horario, evento.horarioFim)
 
   const copiar = async () => {
     try {
@@ -235,7 +241,7 @@ function EventoCard({
       <header className="treinamento-evento-topo">
         <div>
           <h3>
-            {formatarData(evento.data)} · {evento.horario}
+            {formatarData(evento.data)} · {faixaHorario(evento.horario, evento.horarioFim)}
           </h3>
           <p>
             {evento.aplicadorNome} ({evento.aplicadorMatricula})
@@ -715,6 +721,7 @@ export function TreinamentoAplicar({
   const [salvando, setSalvando] = useState(false)
   const [data, setData] = useState(hoje())
   const [horario, setHorario] = useState('08:00')
+  const [horarioFim, setHorarioFim] = useState('10:00')
   const [modalidade, setModalidade] = useState<'presencial' | 'online'>('presencial')
   const [aplicadorNome, setAplicadorNome] = useState('')
   const [aplicadorMatricula, setAplicadorMatricula] = useState('')
@@ -769,7 +776,11 @@ export function TreinamentoAplicar({
       return
     }
     if (!horario) {
-      setFeedback({ type: 'error', message: 'Informe o horário do treinamento.' })
+      setFeedback({ type: 'error', message: 'Informe o horário de início.' })
+      return
+    }
+    if (!horarioFim || horarioFim <= horario) {
+      setFeedback({ type: 'error', message: 'O horário de fim precisa ser depois do início.' })
       return
     }
     if (aplicadorNome.trim().length < 3 || !aplicadorMatricula.trim()) {
@@ -782,6 +793,7 @@ export function TreinamentoAplicar({
       const resposta = await api.createTreinamentoEvento(treinamento.id, {
         data,
         horario,
+        horarioFim,
         modalidade,
         aplicadorNome: aplicadorNome.trim(),
         aplicadorMatricula: aplicadorMatricula.trim(),
@@ -839,7 +851,9 @@ export function TreinamentoAplicar({
             </p>
           ) : null}
           {(() => {
-            const aberta = eventos.find((evento) => situacao(evento.data, evento.horario) === 'Programado')
+            const aberta = eventos.find(
+              (evento) => situacao(evento.data, evento.horario, evento.horarioFim) === 'Programado',
+            )
             if (!aberta) return null
             return (
               <>
@@ -948,16 +962,26 @@ export function TreinamentoAplicar({
 
       {formAberto ? (
         <form className="material-form-grid apresentacao-form" onSubmit={(event) => void aplicar(event)}>
-          <label>
+          <label className="full-width">
             Dia
             <input type="date" value={data} onChange={(event) => setData(event.target.value)} required disabled={salvando} />
           </label>
           <label>
-            Horário
+            Início
             <input
               type="time"
               value={horario}
               onChange={(event) => setHorario(event.target.value)}
+              required
+              disabled={salvando}
+            />
+          </label>
+          <label>
+            Fim
+            <input
+              type="time"
+              value={horarioFim}
+              onChange={(event) => setHorarioFim(event.target.value)}
               required
               disabled={salvando}
             />

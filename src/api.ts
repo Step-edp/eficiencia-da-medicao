@@ -390,6 +390,7 @@ export type TreinamentoEventoRecord = {
   treinamentoId: number
   data: string
   horario: string
+  horarioFim?: string
   modalidade: 'presencial' | 'online'
   aplicadorNome: string
   aplicadorMatricula: string
@@ -414,6 +415,7 @@ export type TreinamentoRecord = {
   arquivos: TreinamentoArquivoRecord[]
   proximaTurmaData?: string | null
   proximaTurmaHorario?: string | null
+  proximaTurmaHorarioFim?: string | null
   proximaTurmaToken?: string | null
   proximaTurmaInscritos?: number
 }
@@ -1849,6 +1851,7 @@ export const api = {
     payload: {
       data: string
       horario: string
+      horarioFim: string
       modalidade: 'presencial' | 'online'
       aplicadorNome: string
       aplicadorMatricula: string

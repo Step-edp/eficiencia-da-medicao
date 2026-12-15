@@ -667,7 +667,15 @@ export function TreinamentoPanel({ podeAplicar = false }: { podeAplicar?: boolea
             {filtrados.map((item) => {
               const autor = pessoa(item.createdByName, item.createdByRegistration)
               const turma = item.proximaTurmaData
-                ? `Nova turma aberta · ${dataTurma(item.proximaTurmaData)}${item.proximaTurmaHorario ? ` · ${item.proximaTurmaHorario}` : ''}`
+                ? `Nova turma aberta · ${dataTurma(item.proximaTurmaData)}${
+                    item.proximaTurmaHorario
+                      ? ` · ${item.proximaTurmaHorario}${
+                          item.proximaTurmaHorarioFim && item.proximaTurmaHorarioFim !== item.proximaTurmaHorario
+                            ? ` às ${item.proximaTurmaHorarioFim}`
+                            : ''
+                        }`
+                      : ''
+                  }`
                 : ''
               return (
                 <article

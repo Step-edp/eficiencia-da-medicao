@@ -960,6 +960,15 @@ export async function migrate() {
       ON treinamento_eventos (treinamento_id, realizado_em DESC, id DESC)
   `)
   await query(`
+    ALTER TABLE treinamento_eventos
+      ADD COLUMN IF NOT EXISTS horario_fim TEXT NOT NULL DEFAULT ''
+  `)
+  await query(`
+    UPDATE treinamento_eventos
+    SET horario_fim = horario
+    WHERE horario_fim = ''
+  `)
+  await query(`
     CREATE TABLE IF NOT EXISTS treinamento_evento_evidencias (
       id SERIAL PRIMARY KEY,
       evento_id INTEGER NOT NULL REFERENCES treinamento_eventos(id) ON DELETE CASCADE,

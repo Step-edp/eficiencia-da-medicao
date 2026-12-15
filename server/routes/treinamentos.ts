@@ -27,6 +27,7 @@ type TreinamentoRow = {
   proxima_turma: {
     data: string
     horario: string
+    horarioFim: string
     token: string
     inscritos: number
   } | null
@@ -90,13 +91,21 @@ function mapTreinamento(row: TreinamentoRow) {
     arquivos: Array.isArray(row.arquivos) ? row.arquivos : [],
     proximaTurmaData: row.proxima_turma?.data ?? null,
     proximaTurmaHorario: row.proxima_turma?.horario ?? null,
+    proximaTurmaHorarioFim: row.proxima_turma?.horarioFim ?? null,
     proximaTurmaToken: row.proxima_turma?.token ?? null,
     proximaTurmaInscritos: Number(row.proxima_turma?.inscritos ?? 0),
   }
 }
 
+const FIM_DO_EVENTO_SQL = `e.realizado_em + (
+  CASE
+    WHEN e.horario_fim ~ '^[0-2][0-9]:[0-5][0-9]$' THEN e.horario_fim
+    ELSE e.horario
+  END
+)::time`
+
 const EVENTO_CONCLUIDO_SQL = `e.horario ~ '^[0-2][0-9]:[0-5][0-9]$'
-  AND (e.realizado_em + e.horario::time) <= (NOW() AT TIME ZONE 'America/Sao_Paulo')`
+  AND (${FIM_DO_EVENTO_SQL}) <= (NOW() AT TIME ZONE 'America/Sao_Paulo')`
 
 const MATRICULA_INSCRITA_SQL = `lower(regexp_replace(trim(c.matricula), '\\s+', '', 'g'))
   = lower(regexp_replace(trim(u.registration), '\\s+', '', 'g'))`
@@ -157,6 +166,10 @@ export async function listTreinamentos(req: Request, res: Response) {
               SELECT json_build_object(
                 'data', to_char(e.realizado_em, 'YYYY-MM-DD'),
                 'horario', e.horario,
+                'horarioFim', CASE
+                  WHEN e.horario_fim ~ '^[0-2][0-9]:[0-5][0-9]$' THEN e.horario_fim
+                  ELSE e.horario
+                END,
                 'token', e.share_token,
                 'inscritos', (
                   SELECT count(*)::int
@@ -167,7 +180,7 @@ export async function listTreinamentos(req: Request, res: Response) {
               FROM treinamento_eventos e
               WHERE e.treinamento_id = t.id
                 AND e.horario ~ '^[0-2][0-9]:[0-5][0-9]$'
-                AND (e.realizado_em + e.horario::time) > (NOW() AT TIME ZONE 'America/Sao_Paulo')
+                AND (${FIM_DO_EVENTO_SQL}) > (NOW() AT TIME ZONE 'America/Sao_Paulo')
               ORDER BY e.realizado_em, e.horario
               LIMIT 1
             ) AS proxima_turma
