@@ -124,8 +124,9 @@ function faseDigitsToDisplay(digits: string): string {
 function certificadoId(identificacao: string) {
   const trimmed = identificacao.trim()
   const slash = trimmed.lastIndexOf('/')
-  if (slash < 0) return trimmed
-  return trimmed.slice(slash + 1)
+  const suffix = slash < 0 ? trimmed : trimmed.slice(slash + 1)
+  if (/^\d+$/.test(suffix) && suffix.length < 3) return suffix.padStart(3, '0')
+  return suffix
 }
 
 function faseDigitsToNumber(digits: string): number {

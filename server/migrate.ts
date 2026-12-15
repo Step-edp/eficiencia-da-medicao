@@ -1961,6 +1961,29 @@ export async function migrate() {
   `)
   await corrigirCertificadosVm100800()
   await cadastrarAnalisadoresFaltantes()
+  await completarTresDigitosCertificado()
+}
+
+async function completarTresDigitosCertificado() {
+  const sql = (column: string) => `
+    ${column} = regexp_replace(${column}, '/[0-9]+$', '') || '/' || lpad(split_part(${column}, '/', 2), 3, '0')
+  `
+  const where = (column: string) => `${column} ~ '^VM[0-9]+_[0-9]{4}/[0-9]{1,2}$'`
+  await query(`
+    UPDATE analisadores_tensao
+    SET ${sql('identificacao_laudo')}
+    WHERE ${where('identificacao_laudo')}
+  `)
+  await query(`
+    UPDATE analisadores_tensao
+    SET ${sql('identificacao_laudo_base')}
+    WHERE ${where('identificacao_laudo_base')}
+  `)
+  await query(`
+    UPDATE analisador_tensao_ensaio_medicoes
+    SET ${sql('identificacao_laudo')}
+    WHERE ${where('identificacao_laudo')}
+  `)
 }
 
 /** Primeira calibração VM1_2024; a deste ano segue VM2_2026, com o mesmo número. Não mexe na aprovação. */
