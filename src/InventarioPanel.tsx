@@ -403,12 +403,7 @@ export function InventarioPanel({
     setSerializedItems((current) => [item, ...current])
     setLastScannedSerial(serial)
     completeStep('Serializar')
-    setFeedback({
-      type: 'success',
-      message: matchedRow
-        ? `Série ${serial} registrada.`
-        : `Série ${serial} registrada (não encontrada no IQ09).`,
-    })
+    setFeedback(null)
     return true
   }
 
@@ -604,10 +599,9 @@ export function InventarioPanel({
               </form>
 
               {lastScannedSerial ? (
-                <div className="inventario-serializar-last" aria-live="polite">
-                  <span>Último número</span>
-                  <strong>{lastScannedSerial}</strong>
-                </div>
+                <p className="inventario-serial-proximo" aria-live="polite">
+                  Próximo
+                </p>
               ) : null}
 
               <div className="inventario-serializar-summary">

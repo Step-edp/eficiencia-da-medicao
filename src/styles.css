@@ -1611,26 +1611,13 @@ button {
   line-height: 1.4;
 }
 
-.inventario-serializar-last {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.55rem 1rem;
-  padding: 0.95rem 1.15rem;
-  border-radius: 14px;
-  border: 1px solid rgba(57, 255, 0, 0.35);
-  background: rgba(57, 255, 0, 0.1);
-}
-
-.inventario-serializar-last span {
-  color: rgba(226, 232, 240, 0.72);
-  font-size: 0.9rem;
-}
-
-.inventario-serializar-last strong {
-  font-size: 1.55rem;
-  letter-spacing: 0.04em;
-  color: #b8ff7a;
+.inventario-serial-proximo {
+  margin: 0;
+  text-align: center;
+  font-size: 1.85rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #7dff3a;
 }
 
 .inventario-serializar-summary {
