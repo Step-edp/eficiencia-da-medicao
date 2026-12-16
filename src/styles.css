@@ -11226,6 +11226,11 @@ input[type='file'] {
   font-weight: 700;
 }
 
+.treinamento-turma-vazia {
+  color: rgba(232, 244, 252, 0.72);
+  font-weight: 600;
+}
+
 .treinamento-acoes {
   display: flex;
   flex-wrap: wrap;

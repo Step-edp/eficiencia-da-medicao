@@ -917,13 +917,21 @@ export function TreinamentoAplicar({
             </p>
           ) : null}
           {(() => {
-            const aberta = eventos.find(
-              (evento) => situacao(evento.data, evento.horario, evento.horarioFim) === 'Programado',
-            )
-            if (!aberta) return null
+            const aberta = eventos
+              .filter((evento) => situacao(evento.data, evento.horario, evento.horarioFim) === 'Programado')
+              .sort((a, b) => `${a.data}T${a.horario}`.localeCompare(`${b.data}T${b.horario}`))[0]
+            if (!aberta) {
+              return <p className="treinamento-turma-aviso treinamento-turma-vazia">Sem turma prevista</p>
+            }
+            const horario =
+              aberta.horarioFim && aberta.horarioFim !== aberta.horario
+                ? `${aberta.horario} às ${aberta.horarioFim}`
+                : aberta.horario
             return (
               <>
-                <p className="treinamento-turma-aviso">Nova turma aberta</p>
+                <p className="treinamento-turma-aviso">
+                  Próxima turma · {aberta.data.split('-').reverse().join('/')} · {horario}
+                </p>
                 <AcoesDaTurma
                   token={aberta.shareToken}
                   titulo={atual.name}

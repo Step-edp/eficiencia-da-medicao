@@ -667,7 +667,7 @@ export function TreinamentoPanel({ podeAplicar = false }: { podeAplicar?: boolea
             {filtrados.map((item) => {
               const autor = pessoa(item.createdByName, item.createdByRegistration)
               const turma = item.proximaTurmaData
-                ? `Nova turma aberta · ${dataTurma(item.proximaTurmaData)}${
+                ? `Próxima turma · ${dataTurma(item.proximaTurmaData)}${
                     item.proximaTurmaHorario
                       ? ` · ${item.proximaTurmaHorario}${
                           item.proximaTurmaHorarioFim && item.proximaTurmaHorarioFim !== item.proximaTurmaHorario
@@ -676,7 +676,7 @@ export function TreinamentoPanel({ podeAplicar = false }: { podeAplicar?: boolea
                         }`
                       : ''
                   }`
-                : ''
+                : 'Sem turma prevista'
               return (
                 <article
                   key={item.id}
@@ -697,7 +697,15 @@ export function TreinamentoPanel({ podeAplicar = false }: { podeAplicar?: boolea
                         {publicoComBolinhas(item.audience)}
                       </p>
                     ) : null}
-                    {turma ? <p className="treinamento-turma-aviso">{turma}</p> : null}
+                    <p
+                      className={
+                        item.proximaTurmaData
+                          ? 'treinamento-turma-aviso'
+                          : 'treinamento-turma-aviso treinamento-turma-vazia'
+                      }
+                    >
+                      {turma}
+                    </p>
                     {item.proximaTurmaToken ? (
                       <AcoesDaTurma
                         token={item.proximaTurmaToken}
