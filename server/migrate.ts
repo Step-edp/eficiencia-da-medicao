@@ -1962,6 +1962,38 @@ export async function migrate() {
   await corrigirCertificadosVm100800()
   await cadastrarAnalisadoresFaltantes()
   await completarTresDigitosCertificado()
+  await corrigirCertificado100182000()
+}
+
+/** O 100182000 é o 201. O 2001 foi um número lido a mais na planilha editável. */
+async function corrigirCertificado100182000() {
+  const ocupado = await query(
+    `SELECT 1
+     FROM analisadores_tensao
+     WHERE btrim(numero_serie) <> '100182000'
+       AND (
+         split_part(identificacao_laudo, '/', 2) ~ '^0*201$'
+         OR split_part(identificacao_laudo_base, '/', 2) ~ '^0*201$'
+       )
+     LIMIT 1`,
+  )
+  if (ocupado.rows.length) return
+
+  await query(
+    `UPDATE analisadores_tensao
+     SET identificacao_laudo = regexp_replace(identificacao_laudo, '/2001$', '/201'),
+         identificacao_laudo_base = regexp_replace(identificacao_laudo_base, '/2001$', '/201')
+     WHERE btrim(numero_serie) = '100182000'
+       AND (identificacao_laudo ~ '/2001$' OR identificacao_laudo_base ~ '/2001$')`,
+  )
+  await query(
+    `UPDATE analisador_tensao_ensaio_medicoes m
+     SET identificacao_laudo = regexp_replace(m.identificacao_laudo, '/2001$', '/201')
+     FROM analisadores_tensao a
+     WHERE m.analisador_id = a.id
+       AND btrim(a.numero_serie) = '100182000'
+       AND m.identificacao_laudo ~ '/2001$'`,
+  )
 }
 
 async function completarTresDigitosCertificado() {

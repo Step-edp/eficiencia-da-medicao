@@ -222,7 +222,7 @@ export const CADASTRO_ANALISADORES_HISTORICO: CadastroAnalisadorHistorico[] = [
   { serie: '100154000', modelo: 'P600', laudo: 'VM1_2022/148', data: '2023-03-23', resultado: '' },
   { serie: '100154001', modelo: 'P300', laudo: 'VM2_2026/101', data: '2026-08-03', resultado: 'Aprovado' },
   { serie: '100180000', modelo: 'P300', laudo: 'VM3_2026/78', data: '2026-09-18', resultado: 'Aprovado' },
-  { serie: '100182000', modelo: 'P600', laudo: 'VM2_2026/2001', data: '2026-09-18', resultado: 'Aprovado' },
+  { serie: '100182000', modelo: 'P600', laudo: 'VM2_2026/201', data: '2026-09-18', resultado: 'Aprovado' },
   { serie: '100184000', modelo: 'P600', laudo: 'VM3_2026/236', data: '2026-08-03', resultado: 'Aprovado' },
   { serie: '100184006', modelo: 'P600', laudo: 'VM2_2024/237', data: '2024-12-12', resultado: 'Aprovado' },
 ]

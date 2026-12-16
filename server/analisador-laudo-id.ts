@@ -10,20 +10,16 @@ export function calibrationYear(date: Date) {
   return Number.isInteger(year) ? year : date.getFullYear()
 }
 
-/** Fora da sequência corrida. O próximo cadastro não continua a partir dele. */
-const NUMERO_FORA_DA_SEQUENCIA = 2001
-
-/** O próximo número é o maior da sequência + 1. O 2001 não entra nessa conta. */
+/** O próximo número é o maior já usado + 1. */
 export function proximoNumeroCertificado(usados: number[]) {
   const ultimo = usados.reduce((max, numero) => {
-    if (!Number.isInteger(numero) || numero <= 0 || numero === NUMERO_FORA_DA_SEQUENCIA) return max
+    if (!Number.isInteger(numero) || numero <= 0) return max
     return Math.max(max, numero)
   }, 0)
-  const proximo = ultimo + 1
-  return proximo === NUMERO_FORA_DA_SEQUENCIA ? proximo + 1 : proximo
+  return ultimo + 1
 }
 
-/** 9 vira 009. 2001 permanece com quatro dígitos. */
+/** 9 vira 009. 201 e 240 permanecem com três dígitos. */
 export function formatarNumeroCertificado(numero: number | string) {
   const texto = String(numero)
   return texto.length >= 3 ? texto : texto.padStart(3, '0')
