@@ -14,6 +14,17 @@ const IMAGEM_DATA_URL = /^data:image\/(jpeg|png|webp|gif)(?:;[^,]*)?;base64,/i
 const PDF_DATA_URL = /^data:application\/pdf(?:;[^,]*)?;base64,/i
 const DATA_ISO = /^\d{4}-\d{2}-\d{2}$/
 const HORARIO = /^([01]\d|2[0-3]):[0-5]\d$/
+type Modalidade = 'presencial' | 'online' | 'hibrido'
+
+function modalidadeInformada(valor: unknown): Modalidade | '' {
+  return valor === 'online' || valor === 'presencial' || valor === 'hibrido' ? valor : ''
+}
+
+function rotuloModalidade(valor: string) {
+  if (valor === 'online') return 'Online'
+  if (valor === 'hibrido') return 'Híbrido'
+  return 'Presencial'
+}
 
 type ArquivoMeta = { id: number; name: string }
 type CheckinRow = {
@@ -30,7 +41,7 @@ type EventoRow = {
   data: string
   horario: string
   horario_fim: string
-  modalidade: 'presencial' | 'online'
+  modalidade: Modalidade
   aplicador_nome: string
   aplicador_matricula: string
   share_token: string
@@ -292,7 +303,7 @@ export async function createTreinamentoEvento(req: Request, res: Response) {
   const data = typeof req.body?.data === 'string' ? req.body.data.trim() : ''
   const horario = typeof req.body?.horario === 'string' ? req.body.horario.trim() : ''
   const horarioFim = typeof req.body?.horarioFim === 'string' ? req.body.horarioFim.trim() : ''
-  const modalidade = req.body?.modalidade === 'online' ? 'online' : req.body?.modalidade === 'presencial' ? 'presencial' : ''
+  const modalidade = modalidadeInformada(req.body?.modalidade)
   const aplicadorNome = typeof req.body?.aplicadorNome === 'string' ? req.body.aplicadorNome.trim() : ''
   const aplicadorMatricula = typeof req.body?.aplicadorMatricula === 'string' ? req.body.aplicadorMatricula.trim() : ''
 
@@ -317,7 +328,7 @@ export async function createTreinamentoEvento(req: Request, res: Response) {
     return
   }
   if (!modalidade) {
-    res.status(400).json({ error: 'Informe se o treinamento é presencial ou online.' })
+    res.status(400).json({ error: 'Informe se o treinamento é presencial, online ou híbrido.' })
     return
   }
   if (aplicadorNome.length < 3) {
@@ -470,7 +481,7 @@ export async function getPublicTreinamentoCheckin(req: Request, res: Response) {
     data: string
     horario: string
     horario_fim: string
-    modalidade: 'presencial' | 'online'
+    modalidade: Modalidade
     aplicador_nome: string
     aplicador_matricula: string
     cancelled_at: Date | null
@@ -603,7 +614,7 @@ export async function getPublicTreinamentoComprovante(req: Request, res: Respons
     data: string
     horario: string
     horario_fim: string
-    modalidade: 'presencial' | 'online'
+    modalidade: Modalidade
     aplicador_nome: string
     aplicador_matricula: string
   }>(
@@ -629,7 +640,7 @@ export async function getPublicTreinamentoComprovante(req: Request, res: Respons
     row.horario_fim && row.horario_fim !== row.horario
       ? `${row.horario} às ${row.horario_fim}`
       : row.horario
-  const modalidade = row.modalidade === 'online' ? 'Online' : 'Presencial'
+  const modalidade = rotuloModalidade(row.modalidade)
   const arquivo = `comprovante-check-in-${row.matricula.replace(/[^\w.-]+/g, '') || 'participante'}.pdf`
 
   res.setHeader('Content-Type', 'application/pdf')

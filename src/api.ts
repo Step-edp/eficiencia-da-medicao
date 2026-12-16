@@ -391,7 +391,7 @@ export type TreinamentoEventoRecord = {
   data: string
   horario: string
   horarioFim?: string
-  modalidade: 'presencial' | 'online'
+  modalidade: 'presencial' | 'online' | 'hibrido'
   aplicadorNome: string
   aplicadorMatricula: string
   shareToken: string
@@ -1856,7 +1856,7 @@ export const api = {
       data: string
       horario: string
       horarioFim: string
-      modalidade: 'presencial' | 'online'
+      modalidade: 'presencial' | 'online' | 'hibrido'
       aplicadorNome: string
       aplicadorMatricula: string
     },

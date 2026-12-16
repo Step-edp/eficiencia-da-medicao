@@ -320,7 +320,7 @@ function EventoCard({
             {estado}
           </span>
           <span className={`treinamento-badge ${evento.modalidade}`}>
-            {evento.modalidade === 'online' ? 'Online' : 'Presencial'}
+            {evento.modalidade === 'online' ? 'Online' : evento.modalidade === 'hibrido' ? 'Híbrido' : 'Presencial'}
           </span>
         </div>
       </header>
@@ -865,7 +865,7 @@ export function TreinamentoAplicar({
   const [data, setData] = useState(hoje())
   const [horario, setHorario] = useState('08:00')
   const [horarioFim, setHorarioFim] = useState('10:00')
-  const [modalidade, setModalidade] = useState<'presencial' | 'online'>('presencial')
+  const [modalidade, setModalidade] = useState<'presencial' | 'online' | 'hibrido'>('presencial')
   const [aplicadorNome, setAplicadorNome] = useState('')
   const [aplicadorMatricula, setAplicadorMatricula] = useState('')
   const [feedback, setFeedback] = useState<Feedback | null>(null)
@@ -1100,22 +1100,23 @@ export function TreinamentoAplicar({
               <div className="full-width">
                 <span className="treinamento-campo-titulo">Formato</span>
                 <div className="treinamento-modalidade">
-                  <button
-                    type="button"
-                    className={modalidade === 'presencial' ? 'ativo' : ''}
-                    onClick={() => setModalidade('presencial')}
-                    disabled={salvando}
-                  >
-                    Presencial
-                  </button>
-                  <button
-                    type="button"
-                    className={modalidade === 'online' ? 'ativo' : ''}
-                    onClick={() => setModalidade('online')}
-                    disabled={salvando}
-                  >
-                    Online
-                  </button>
+                  {(
+                    [
+                      ['presencial', 'Presencial'],
+                      ['online', 'Online'],
+                      ['hibrido', 'Híbrido'],
+                    ] as const
+                  ).map(([id, rotulo]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      className={modalidade === id ? 'ativo' : ''}
+                      onClick={() => setModalidade(id)}
+                      disabled={salvando}
+                    >
+                      {rotulo}
+                    </button>
+                  ))}
                 </div>
               </div>
               <label htmlFor={`${formId}-nome`}>

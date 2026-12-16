@@ -6,7 +6,7 @@ type CheckinInfo = {
   data: string
   horario: string
   horarioFim?: string
-  modalidade: 'presencial' | 'online'
+  modalidade: 'presencial' | 'online' | 'hibrido'
   aplicadorNome: string
   aplicadorMatricula: string
   iniciado?: boolean
@@ -137,7 +137,7 @@ export function TreinamentoCheckinPage({ token }: { token: string }) {
             <p>
               {formatarData(info.data)} · {info.horario}
               {info.horarioFim && info.horarioFim !== info.horario ? ` às ${info.horarioFim}` : ''} ·{' '}
-              {info.modalidade === 'online' ? 'Online' : 'Presencial'}
+              {info.modalidade === 'online' ? 'Online' : info.modalidade === 'hibrido' ? 'Híbrido' : 'Presencial'}
             </p>
             <p>
               Aplicado por {info.aplicadorNome} ({info.aplicadorMatricula})

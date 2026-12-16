@@ -953,12 +953,21 @@ export async function migrate() {
       created_by_user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       CONSTRAINT treinamento_eventos_modalidade_check
-        CHECK (modalidade IN ('presencial', 'online'))
+        CHECK (modalidade IN ('presencial', 'online', 'hibrido'))
     )
   `)
   await query(`
     CREATE INDEX IF NOT EXISTS idx_treinamento_eventos_treinamento
       ON treinamento_eventos (treinamento_id, realizado_em DESC, id DESC)
+  `)
+  await query(`
+    ALTER TABLE treinamento_eventos
+      DROP CONSTRAINT IF EXISTS treinamento_eventos_modalidade_check
+  `)
+  await query(`
+    ALTER TABLE treinamento_eventos
+      ADD CONSTRAINT treinamento_eventos_modalidade_check
+      CHECK (modalidade IN ('presencial', 'online', 'hibrido'))
   `)
   await query(`
     ALTER TABLE treinamento_eventos
