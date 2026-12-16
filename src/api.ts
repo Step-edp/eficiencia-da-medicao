@@ -2102,6 +2102,24 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+  uploadIq09Spreadsheet: (payload: {
+    monthKey: string
+    fileName: string
+    fileBase64: string
+  }) =>
+    request<{
+      ok: boolean
+      mode: 'uploaded'
+      message: string
+      monthKey: string
+      columns: string[]
+      rows: Record<string, string>[]
+      sourceFile?: string
+      updatedAt?: string | null
+    }>('/api/inventario/iq09/upload', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
   getIq09Export: (monthKey: string) =>
     request<{
       monthKey: string

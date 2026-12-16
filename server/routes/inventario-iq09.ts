@@ -4,6 +4,7 @@ import { requireAuth } from '../auth.js'
 import { writeAuditLog } from '../audit.js'
 import { query } from '../db.js'
 import {
+  parseIq09ExportBuffer,
   parseIq09ExportFile,
   resolveIq09ExportPath,
   type Iq09Column,
@@ -12,6 +13,8 @@ import {
 
 const MONTH_KEY_RE = /^\d{4}-(0[1-9]|1[0-2])$/
 const SCRIPT_TIMEOUT_MS = 120_000
+const MAX_IQ09_UPLOAD_BYTES = 40 * 1024 * 1024
+const IQ09_FILE_EXTENSIONS = new Set(['.xlsx', '.xls', '.xlsm', '.csv'])
 
 type Iq09ExportRow = {
   month_key: string
@@ -256,7 +259,120 @@ export async function runIq09Script(req: Request, res: Response) {
   }
 }
 
+function decodeSpreadsheet(fileBase64: string): Buffer {
+  const payload = fileBase64.includes(',')
+    ? fileBase64.slice(fileBase64.indexOf(',') + 1)
+    : fileBase64
+  const normalized = payload.replace(/\s/g, '')
+  if (!normalized || !/^[A-Za-z0-9+/]+=*$/.test(normalized)) {
+    throw new Error('Não foi possível ler o arquivo enviado.')
+  }
+  return Buffer.from(normalized, 'base64')
+}
+
+export async function uploadIq09Spreadsheet(req: Request, res: Response) {
+  const monthKey =
+    typeof req.body?.monthKey === 'string' ? req.body.monthKey.trim() : ''
+  const fileName =
+    typeof req.body?.fileName === 'string' ? req.body.fileName.trim() : ''
+  const fileBase64 =
+    typeof req.body?.fileBase64 === 'string' ? req.body.fileBase64.trim() : ''
+
+  if (!MONTH_KEY_RE.test(monthKey)) {
+    res.status(400).json({ error: 'Informe um mês válido no formato AAAA-MM.' })
+    return
+  }
+
+  const extension = fileName.includes('.')
+    ? fileName.slice(fileName.lastIndexOf('.')).toLowerCase()
+    : ''
+  if (!fileName || !IQ09_FILE_EXTENSIONS.has(extension) || !fileBase64) {
+    res.status(400).json({
+      error: 'Envie uma planilha IQ09 nos formatos .xlsx, .xls ou .csv.',
+    })
+    return
+  }
+
+  let buffer: Buffer
+  try {
+    buffer = decodeSpreadsheet(fileBase64)
+  } catch (error) {
+    res.status(400).json({
+      error: error instanceof Error ? error.message : 'Não foi possível ler o arquivo enviado.',
+    })
+    return
+  }
+
+  if (!buffer.length || buffer.length > MAX_IQ09_UPLOAD_BYTES) {
+    res.status(400).json({
+      error: 'A planilha precisa ter conteúdo e ficar abaixo de 40 MB.',
+    })
+    return
+  }
+
+  try {
+    const parsed = parseIq09ExportBuffer(buffer)
+    if (parsed.rows.length === 0) {
+      res.status(400).json({
+        error: 'A planilha não trouxe registros do IQ09.',
+      })
+      return
+    }
+
+    const sourceFile = fileName.replace(/[\\/]/g, ' ').slice(0, 240)
+    await saveIq09Export({
+      monthKey,
+      columns: parsed.columns,
+      rows: parsed.rows,
+      sourceFile,
+      userId: req.user?.id ?? null,
+    })
+
+    const message = `Planilha IQ09 importada com ${parsed.rows.length} registro(s).`
+
+    await writeAuditLog(req, {
+      action: 'create',
+      entityType: 'iq09_run',
+      entityId: monthKey,
+      summary: message,
+      newData: {
+        monthKey,
+        mode: 'uploaded',
+        rowCount: parsed.rows.length,
+        sourceFile,
+      },
+    })
+
+    res.json({
+      ok: true,
+      mode: 'uploaded',
+      message,
+      monthKey,
+      columns: parsed.columns,
+      rows: parsed.rows,
+      sourceFile,
+      updatedAt: new Date().toISOString(),
+    })
+  } catch (error) {
+    const message =
+      error instanceof Error
+        ? error.message
+        : 'Não foi possível ler a planilha IQ09.'
+
+    await writeAuditLog(req, {
+      action: 'create',
+      entityType: 'iq09_run',
+      entityId: monthKey,
+      summary: `Falha ao importar planilha IQ09 para ${monthKey}.`,
+      newData: { monthKey, mode: 'error', error: message },
+    })
+
+    res.status(400).json({ error: message })
+  }
+}
+
 export const inventarioIq09Routes = {
   get: [requireAuth, getIq09Export],
   run: [requireAuth, runIq09Script],
+  upload: [requireAuth, uploadIq09Spreadsheet],
 }

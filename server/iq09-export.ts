@@ -97,15 +97,15 @@ export function resolveIq09ExportPath(monthKey: string): string | null {
   return null
 }
 
-export function parseIq09ExportFile(filePath: string): {
+export function parseIq09ExportBuffer(buffer: Buffer): {
   columns: Iq09Column[]
   rows: Iq09Row[]
 } {
-  if (!existsSync(filePath)) {
-    throw new Error(`Arquivo de exportação IQ09 não encontrado: ${filePath}`)
+  if (!buffer.length) {
+    throw new Error('A planilha IQ09 está vazia.')
   }
 
-  const workbook = XLSX.read(readFileSync(filePath), {
+  const workbook = XLSX.read(buffer, {
     type: 'buffer',
     cellDates: true,
   })
@@ -159,4 +159,15 @@ export function parseIq09ExportFile(filePath: string): {
   }
 
   return { columns: [...IQ09_COLUMNS], rows }
+}
+
+export function parseIq09ExportFile(filePath: string): {
+  columns: Iq09Column[]
+  rows: Iq09Row[]
+} {
+  if (!existsSync(filePath)) {
+    throw new Error(`Arquivo de exportação IQ09 não encontrado: ${filePath}`)
+  }
+
+  return parseIq09ExportBuffer(readFileSync(filePath))
 }

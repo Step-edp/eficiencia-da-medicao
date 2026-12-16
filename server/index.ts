@@ -52,7 +52,7 @@ import {
   listarEscalas,
 } from './routes/faturamento-cativos.js'
 import { iniciarConsultaEscalaFaturamento } from './faturamento-escala-mail.js'
-import { getIq09Export, runIq09Script } from './routes/inventario-iq09.js'
+import { getIq09Export, runIq09Script, uploadIq09Spreadsheet } from './routes/inventario-iq09.js'
 import {
   ratmLaudoRoutes,
   createRatmLaudos,
@@ -464,6 +464,12 @@ async function start() {
     requireAuth,
     rejectLabMedicaoViewOnlyMutations,
     runIq09Script,
+  )
+  app.post(
+    '/api/inventario/iq09/upload',
+    requireAuth,
+    rejectLabMedicaoViewOnlyMutations,
+    uploadIq09Spreadsheet,
   )
 
   app.get('/api/ratm-laudos', ...wrap(ratmLaudoRoutes.list))
