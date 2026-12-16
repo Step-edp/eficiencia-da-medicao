@@ -21,6 +21,7 @@ function formatarData(iso: string) {
 export function TreinamentoCheckinPage({ token }: { token: string }) {
   const [loading, setLoading] = useState(true)
   const [enviando, setEnviando] = useState(false)
+  const [baixando, setBaixando] = useState(false)
   const [info, setInfo] = useState<CheckinInfo | null>(null)
   const [confirmado, setConfirmado] = useState(false)
   const [nome, setNome] = useState('')
@@ -85,6 +86,35 @@ export function TreinamentoCheckinPage({ token }: { token: string }) {
     }
   }
 
+  const baixarComprovante = async () => {
+    setBaixando(true)
+    try {
+      const resposta = await fetch(
+        `/api/public/treinamento-checkin/${encodeURIComponent(token)}/comprovante?matricula=${encodeURIComponent(matricula.trim())}`,
+      )
+      if (!resposta.ok) {
+        const payload = (await resposta.json().catch(() => ({}))) as { error?: string }
+        throw new Error(payload.error ?? 'Não foi possível baixar o comprovante.')
+      }
+      const blob = await resposta.blob()
+      const url = URL.createObjectURL(blob)
+      const ancora = document.createElement('a')
+      ancora.href = url
+      ancora.download = `comprovante-check-in-${matricula.trim() || 'participante'}.pdf`
+      document.body.appendChild(ancora)
+      ancora.click()
+      ancora.remove()
+      window.setTimeout(() => URL.revokeObjectURL(url), 1500)
+    } catch (erro) {
+      setFeedback({
+        type: 'error',
+        message: erro instanceof Error ? erro.message : 'Não foi possível baixar o comprovante.',
+      })
+    } finally {
+      setBaixando(false)
+    }
+  }
+
   return (
     <main className="shell">
       <section className="home-card satisfaction-survey-card">
@@ -112,6 +142,17 @@ export function TreinamentoCheckinPage({ token }: { token: string }) {
               Aplicado por {info.aplicadorNome} ({info.aplicadorMatricula})
             </p>
           </div>
+        ) : null}
+
+        {confirmado ? (
+          <button
+            type="button"
+            className="primary-button"
+            disabled={baixando}
+            onClick={() => void baixarComprovante()}
+          >
+            {baixando ? 'Gerando comprovante...' : 'Baixar comprovante de check-in'}
+          </button>
         ) : null}
 
         {info && !info.iniciado && !confirmado ? (

@@ -373,6 +373,10 @@ async function start() {
   )
   app.get('/api/treinamentos/eventos/midias/:tipo/:midiaId', ...wrap(treinamentoEventoRoutes.midia))
   app.get('/api/public/treinamento-checkin/:token', ...wrap(treinamentoEventoRoutes.publicGet))
+  app.get(
+    '/api/public/treinamento-checkin/:token/comprovante',
+    ...wrap(treinamentoEventoRoutes.publicComprovante),
+  )
   app.post('/api/public/treinamento-checkin/:token', ...wrap(treinamentoEventoRoutes.publicPost))
 
   app.get('/api/document-templates', ...wrap(documentTemplateRoutes.list))

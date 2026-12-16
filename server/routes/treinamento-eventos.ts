@@ -1,5 +1,6 @@
 import crypto from 'node:crypto'
 import type { Request, Response } from 'express'
+import PDFDocument from 'pdfkit'
 import { pool, query } from '../db.js'
 import { requireAuth } from '../auth.js'
 import { writeAuditLog } from '../audit.js'
@@ -568,9 +569,100 @@ export async function postPublicTreinamentoCheckin(req: Request, res: Response) 
   })
 }
 
+export async function getPublicTreinamentoComprovante(req: Request, res: Response) {
+  const token = typeof req.params.token === 'string' ? req.params.token.trim() : ''
+  const matricula = typeof req.query.matricula === 'string' ? req.query.matricula.trim() : ''
+  if (!token || !matricula) {
+    res.status(400).json({ error: 'Informe a matrícula para baixar o comprovante.' })
+    return
+  }
+
+  const result = await query<{
+    nome: string
+    matricula: string
+    created_at: Date
+    treinamento_nome: string
+    data: string
+    horario: string
+    horario_fim: string
+    modalidade: 'presencial' | 'online'
+    aplicador_nome: string
+    aplicador_matricula: string
+  }>(
+    `SELECT c.nome, c.matricula, c.created_at,
+            t.name AS treinamento_nome,
+            to_char(e.realizado_em, 'YYYY-MM-DD') AS data,
+            e.horario, e.horario_fim, e.modalidade, e.aplicador_nome, e.aplicador_matricula
+     FROM treinamento_evento_checkins c
+     JOIN treinamento_eventos e ON e.id = c.evento_id
+     JOIN treinamentos t ON t.id = e.treinamento_id
+     WHERE e.share_token = $1
+       AND lower(c.matricula) = lower($2)`,
+    [token, matricula],
+  )
+  const row = result.rows[0]
+  if (!row) {
+    res.status(404).json({ error: 'Check-in não encontrado para esta matrícula.' })
+    return
+  }
+
+  const data = row.data.split('-').reverse().join('/')
+  const horario =
+    row.horario_fim && row.horario_fim !== row.horario
+      ? `${row.horario} às ${row.horario_fim}`
+      : row.horario
+  const modalidade = row.modalidade === 'online' ? 'Online' : 'Presencial'
+  const arquivo = `comprovante-check-in-${row.matricula.replace(/[^\w.-]+/g, '') || 'participante'}.pdf`
+
+  res.setHeader('Content-Type', 'application/pdf')
+  res.setHeader('Content-Disposition', `attachment; filename="${arquivo}"`)
+
+  const doc = new PDFDocument({ size: 'A4', margin: 56 })
+  doc.pipe(res)
+  doc.fillColor('#0b2540').font('Helvetica-Bold').fontSize(22).text('EDP', { align: 'left' })
+  doc.moveDown(0.2)
+  doc.fontSize(11).fillColor('#5b6b7c').font('Helvetica').text('Telemedição')
+  doc.moveDown(1.2)
+  doc.fillColor('#0b2540').font('Helvetica-Bold').fontSize(18).text('Comprovante de check-in')
+  doc.moveDown(0.4)
+  doc
+    .font('Helvetica')
+    .fontSize(11)
+    .fillColor('#243447')
+    .text('Este documento confirma a presença registrada no treinamento abaixo.')
+  doc.moveDown(1)
+
+  const linhas: Array<[string, string]> = [
+    ['Treinamento', row.treinamento_nome],
+    ['Data', data],
+    ['Horário', horario],
+    ['Modalidade', modalidade],
+    ['Aplicado por', `${row.aplicador_nome} (${row.aplicador_matricula})`],
+    ['Participante', row.nome],
+    ['Matrícula', row.matricula],
+    ['Check-in', formatarCheckin(row.created_at)],
+  ]
+  for (const [rotulo, valor] of linhas) {
+    doc.font('Helvetica').fontSize(9).fillColor('#5b6b7c').text(rotulo)
+    doc.font('Helvetica-Bold').fontSize(12).fillColor('#0b2540').text(valor)
+    doc.moveDown(0.45)
+  }
+
+  doc.moveDown(0.8)
+  doc
+    .font('Helvetica')
+    .fontSize(10)
+    .fillColor('#243447')
+    .text(
+      'O participante declarou ciência da sua participação neste treinamento e do conteúdo apresentado.',
+    )
+  doc.end()
+}
+
 export const treinamentoEventoRoutes = {
   list: [requireAuth, listTreinamentoEventos],
   midia: [requireAuth, downloadTreinamentoEventoMidia],
   publicGet: [getPublicTreinamentoCheckin],
   publicPost: [postPublicTreinamentoCheckin],
+  publicComprovante: [getPublicTreinamentoComprovante],
 }
