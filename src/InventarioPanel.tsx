@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { api, ApiError } from './api'
 import { LoginFeedback } from './LoginFeedback'
 import { LabMeasurementTrail } from './LabMeasurementTrail'
+import { SerialBarcodeScanner } from './SerialBarcodeScanner'
 import type { LabTrailStep } from './labTrailSteps'
 
 const INVENTARIO_TRAIL_STEPS: LabTrailStep[] = [
@@ -565,6 +566,13 @@ export function InventarioPanel({
           ) : activeTrailStep === 'Serializar' ? (
             <div className="inventario-serializar-panel">
               <form className="inventario-serializar-scan" onSubmit={handleScanSubmit}>
+                <SerialBarcodeScanner
+                  disabled={readOnly}
+                  onScan={(value) => {
+                    registerSerial(value)
+                    setScanValue('')
+                  }}
+                />
                 <label htmlFor="inventario-serial-scan">
                   Número de série (scanner ou digitação)
                 </label>
@@ -590,8 +598,8 @@ export function InventarioPanel({
                   </button>
                 </div>
                 <p className="inventario-serializar-hint">
-                  O leitor de código de barras funciona como teclado: ao bipar, o número
-                  entra no campo e o Enter registra automaticamente.
+                  No celular, toque em Escanear com a câmera e aponte para o código. O
+                  leitor USB continua funcionando como teclado: o Enter registra sozinho.
                 </p>
               </form>
 
