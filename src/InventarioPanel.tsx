@@ -177,7 +177,6 @@ export function InventarioPanel({
   const [iq09Columns, setIq09Columns] = useState<string[]>([...IQ09_COLUMNS])
   const [iq09Rows, setIq09Rows] = useState<Iq09Row[]>([])
   const [scanValue, setScanValue] = useState('')
-  const [lastScannedSerial, setLastScannedSerial] = useState<string | null>(null)
   const [serializedItems, setSerializedItems] = useState<SerializedItem[]>([])
   const [feedback, setFeedback] = useState<{
     type: 'success' | 'error'
@@ -201,7 +200,6 @@ export function InventarioPanel({
     setIq09Columns([...IQ09_COLUMNS])
     setIq09Rows([])
     setScanValue('')
-    setLastScannedSerial(null)
     setSerializedItems([])
     recentSavedIdsRef.current.clear()
 
@@ -440,7 +438,6 @@ export function InventarioPanel({
       (item) => item.serial.toLowerCase() === serialKey,
     )
     if (alreadyRegistered || savingSerialsRef.current.has(serialKey)) {
-      setLastScannedSerial(serial)
       setFeedback({
         type: 'error',
         message: `Série ${serial} já foi registrada.`,
@@ -460,7 +457,6 @@ export function InventarioPanel({
         item,
         ...current.filter((entry) => entry.serial.toLowerCase() !== serialKey),
       ])
-      setLastScannedSerial(item.serial)
       completeStep('Serializar')
       setFeedback(null)
       return true
@@ -498,7 +494,6 @@ export function InventarioPanel({
           const next = current.filter((item) => item.id !== id)
           if (next.length === 0) {
             setCompletedStepKeys((keys) => keys.filter((key) => key !== 'Serializar'))
-            setLastScannedSerial(null)
           }
           return next
         })
@@ -683,9 +678,9 @@ export function InventarioPanel({
                 </p>
               </form>
 
-              {lastScannedSerial ? (
-                <p className="inventario-serial-proximo" aria-live="polite">
-                  Próximo
+              {serializedItems[0]?.serial ? (
+                <p className="inventario-serial-ultimo" aria-live="polite">
+                  {serializedItems[0].serial}
                 </p>
               ) : null}
 
