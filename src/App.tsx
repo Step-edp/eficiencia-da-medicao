@@ -2384,6 +2384,7 @@ function HomePanel({
   const [passwordRecords, setPasswordRecords] = useState<PasswordRecord[]>([])
   const [importingPasswordSheet, setImportingPasswordSheet] = useState(false)
   const passwordSheetInputRef = useRef<HTMLInputElement>(null)
+  const fecharTreinamentoRef = useRef<(() => void) | null>(null)
   const [materialRows, setMaterialRows] = useState<MaterialRecord[]>([])
   const [materialForm, setMaterialForm] = useState<MaterialRecord>({
     material: '',
@@ -6918,7 +6919,13 @@ function HomePanel({
         <main className="shell">
           <section className="home-card area-screen-card">
             <TopActionBar
-              onBack={() => setSelectedTelemedicaoSection(null)}
+              onBack={() => {
+                if (fecharTreinamentoRef.current) {
+                  fecharTreinamentoRef.current()
+                  return
+                }
+                setSelectedTelemedicaoSection(null)
+              }}
               onHome={exitToHome}
               onLogout={onLogout}
             />
@@ -6927,6 +6934,9 @@ function HomePanel({
             <TreinamentoPanel
               podeAplicar={currentUser.role === 'admin' || isTelemedicaoBackoffice(currentUser)}
               podeCancelar={currentUser.role === 'admin'}
+              registrarVoltar={(fechar) => {
+                fecharTreinamentoRef.current = fechar
+              }}
             />
           </section>
         </main>

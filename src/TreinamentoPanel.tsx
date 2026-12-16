@@ -71,9 +71,11 @@ function recortarCapa(dataUrl: string, posX: number, posY: number, aspecto: numb
 export function TreinamentoPanel({
   podeAplicar = false,
   podeCancelar = false,
+  registrarVoltar,
 }: {
   podeAplicar?: boolean
   podeCancelar?: boolean
+  registrarVoltar?: (fechar: (() => void) | null) => void
 }) {
   const [treinamentos, setTreinamentos] = useState<TreinamentoRecord[]>([])
   const [loading, setLoading] = useState(true)
@@ -99,10 +101,17 @@ export function TreinamentoPanel({
   const [aberto, setAberto] = useState<{ treinamento: TreinamentoRecord; aplicar: boolean } | null>(
     null,
   )
+  const registrarVoltarRef = useRef(registrarVoltar)
+  registrarVoltarRef.current = registrarVoltar
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
     null,
   )
   const inputId = useId()
+
+  useEffect(() => {
+    registrarVoltarRef.current?.(aberto ? () => setAberto(null) : null)
+    return () => registrarVoltarRef.current?.(null)
+  }, [aberto])
 
   const carregar = useCallback(async () => {
     setLoading(true)
@@ -340,7 +349,6 @@ export function TreinamentoPanel({
         iniciarFormulario={aberto.aplicar && podeAplicar}
         podeAplicar={podeAplicar}
         podeCancelar={podeCancelar}
-        onBack={() => setAberto(null)}
         onAtualizado={(atualizado) => {
           setTreinamentos((lista) =>
             lista.map((item) => (item.id === atualizado.id ? { ...item, ...atualizado } : item)),

@@ -847,14 +847,12 @@ export function TreinamentoAplicar({
   iniciarFormulario,
   podeAplicar,
   podeCancelar = false,
-  onBack,
   onAtualizado,
 }: {
   treinamento: TreinamentoRecord
   iniciarFormulario: boolean
   podeAplicar: boolean
   podeCancelar?: boolean
-  onBack: () => void
   onAtualizado?: (treinamento: TreinamentoRecord) => void
 }) {
   const formId = useId()
@@ -960,11 +958,8 @@ export function TreinamentoAplicar({
 
   return (
     <div className="treinamento-aplicar">
-      <div className="area-actions">
-        <button type="button" className="secondary-button" onClick={onBack}>
-          Voltar para a lista
-        </button>
-        {podeAplicar ? (
+      {podeAplicar ? (
+        <div className="area-actions">
           <button
             type="button"
             className="secondary-button"
@@ -975,30 +970,28 @@ export function TreinamentoAplicar({
           >
             {editando ? 'Fechar edição' : 'Editar treinamento'}
           </button>
-        ) : null}
-        {podeAplicar
-          ? (
-              [
-                ['nova', 'Nova turma'],
-                ['historico', 'Histórico'],
-                ['turmas', 'Turmas'],
-              ] as const
-            ).map(([id, rotulo]) => (
-              <button
-                key={id}
-                type="button"
-                className={aba === id ? 'secondary-button ativo' : 'secondary-button'}
-                aria-pressed={aba === id}
-                onClick={() => {
-                  setFeedback(null)
-                  setAba((atualAba) => (atualAba === id ? null : id))
-                }}
-              >
-                {rotulo}
-              </button>
-            ))
-          : null}
-      </div>
+          {(
+            [
+              ['nova', 'Nova turma'],
+              ['historico', 'Histórico'],
+              ['turmas', 'Turmas'],
+            ] as const
+          ).map(([id, rotulo]) => (
+            <button
+              key={id}
+              type="button"
+              className={aba === id ? 'secondary-button ativo' : 'secondary-button'}
+              aria-pressed={aba === id}
+              onClick={() => {
+                setFeedback(null)
+                setAba((atualAba) => (atualAba === id ? null : id))
+              }}
+            >
+              {rotulo}
+            </button>
+          ))}
+        </div>
+      ) : null}
 
       <article className="treinamento-poster-destaque">
         {atual.coverPhoto ? (
