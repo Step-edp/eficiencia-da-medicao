@@ -604,13 +604,11 @@ function EventoCard({
 function FormularioEdicao({
   treinamento,
   onSalvo,
-  onCancelar,
   onErro,
   onOk,
 }: {
   treinamento: TreinamentoRecord
   onSalvo: (treinamento: TreinamentoRecord) => void
-  onCancelar: () => void
   onErro: (mensagem: string) => void
   onOk: (mensagem: string) => void
 }) {
@@ -870,9 +868,6 @@ function FormularioEdicao({
         <button type="submit" className="primary-button" disabled={salvando}>
           {salvando ? 'Salvando...' : 'Salvar alteração'}
         </button>
-        <button type="button" className="secondary-button" disabled={salvando} onClick={onCancelar}>
-          Cancelar
-        </button>
       </div>
     </form>
   )
@@ -998,13 +993,15 @@ export function TreinamentoAplicar({
         <div className="area-actions">
           <button
             type="button"
-            className="secondary-button"
+            className={editando ? 'secondary-button ativo' : 'secondary-button'}
+            aria-pressed={editando}
             onClick={() => {
               setFeedback(null)
-              setEditando((aberto) => !aberto)
+              setEditando(true)
+              setAba(null)
             }}
           >
-            {editando ? 'Fechar edição' : 'Editar treinamento'}
+            Editar treinamento
           </button>
           {(
             [
@@ -1020,7 +1017,8 @@ export function TreinamentoAplicar({
               aria-pressed={aba === id}
               onClick={() => {
                 setFeedback(null)
-                setAba((atualAba) => (atualAba === id ? null : id))
+                setEditando(false)
+                setAba(id)
               }}
             >
               {rotulo}
@@ -1081,7 +1079,6 @@ export function TreinamentoAplicar({
       {editando && podeAplicar ? (
         <FormularioEdicao
           treinamento={atual}
-          onCancelar={() => setEditando(false)}
           onErro={(mensagem) => setFeedback({ type: 'error', message: mensagem })}
           onOk={(mensagem) => setFeedback({ type: 'success', message: mensagem })}
           onSalvo={(atualizado) => {
@@ -1095,7 +1092,6 @@ export function TreinamentoAplicar({
             }
             setAtual(mesclado)
             onAtualizado?.(mesclado)
-            setEditando(false)
             carregarHistorico()
           }}
         />
