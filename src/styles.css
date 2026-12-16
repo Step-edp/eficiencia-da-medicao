@@ -11690,6 +11690,12 @@ input[type='file'] {
   margin-top: 0;
 }
 
+.treinamento-aplicar .area-actions .secondary-button.ativo {
+  background: #18d8f0;
+  color: #062033;
+  border-color: transparent;
+}
+
 .treinamento-campo-titulo {
   display: block;
   margin-bottom: 8px;

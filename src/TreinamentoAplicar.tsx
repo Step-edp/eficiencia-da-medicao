@@ -860,7 +860,9 @@ export function TreinamentoAplicar({
   const formId = useId()
   const [eventos, setEventos] = useState<TreinamentoEventoRecord[]>([])
   const [loading, setLoading] = useState(true)
-  const [formAberto, setFormAberto] = useState(iniciarFormulario && podeAplicar)
+  const [aba, setAba] = useState<'nova' | 'historico' | 'turmas' | null>(
+    iniciarFormulario && podeAplicar ? 'nova' : null,
+  )
   const [salvando, setSalvando] = useState(false)
   const [data, setData] = useState(hoje())
   const [horario, setHorario] = useState('08:00')
@@ -942,7 +944,7 @@ export function TreinamentoAplicar({
         aplicadorMatricula: aplicadorMatricula.trim(),
       })
       setEventos((atual) => [resposta.evento, ...atual.filter((item) => item.id !== resposta.evento.id)])
-      setFormAberto(false)
+      setAba('turmas')
       setAplicadorNome('')
       setAplicadorMatricula('')
       setFeedback({ type: 'success', message: 'Treinamento aplicado. O link e o QR Code já estão disponíveis.' })
@@ -974,6 +976,28 @@ export function TreinamentoAplicar({
             {editando ? 'Fechar edição' : 'Editar treinamento'}
           </button>
         ) : null}
+        {podeAplicar
+          ? (
+              [
+                ['nova', 'Nova turma'],
+                ['historico', 'Histórico'],
+                ['turmas', 'Turmas'],
+              ] as const
+            ).map(([id, rotulo]) => (
+              <button
+                key={id}
+                type="button"
+                className={aba === id ? 'secondary-button ativo' : 'secondary-button'}
+                aria-pressed={aba === id}
+                onClick={() => {
+                  setFeedback(null)
+                  setAba((atualAba) => (atualAba === id ? null : id))
+                }}
+              >
+                {rotulo}
+              </button>
+            ))
+          : null}
       </div>
 
       <article className="treinamento-poster-destaque">
@@ -1048,26 +1072,11 @@ export function TreinamentoAplicar({
         />
       ) : null}
 
-      {podeAplicar ? (
+      {podeAplicar && aba === 'nova' ? (
         <section className="treinamento-bloco">
           <h3>Nova turma</h3>
           <p className="field-hint">Marque o dia e o horário da próxima aplicação deste treinamento.</p>
-          <button
-            type="button"
-            className="treinamento-aplicar-button"
-            onClick={() => {
-              setFeedback(null)
-              setFormAberto((aberto) => !aberto)
-            }}
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <rect x="4" y="5" width="16" height="15" rx="2" fill="none" stroke="currentColor" strokeWidth="2" />
-              <path d="M8 3v4M16 3v4M4 10h16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-            </svg>
-            {formAberto ? 'Fechar formulário' : 'Nova turma'}
-          </button>
-          {formAberto ? (
-            <form className="material-form-grid apresentacao-form" onSubmit={(event) => void aplicar(event)}>
+          <form className="material-form-grid apresentacao-form" onSubmit={(event) => void aplicar(event)}>
               <label className="full-width">
                 Dia
                 <input type="date" value={data} onChange={(event) => setData(event.target.value)} required disabled={salvando} />
@@ -1146,13 +1155,13 @@ export function TreinamentoAplicar({
                 </button>
               </div>
             </form>
-          ) : null}
         </section>
       ) : null}
 
-      {podeAplicar && historico.length ? (
+      {podeAplicar && aba === 'historico' ? (
         <section className="treinamento-historico treinamento-bloco">
           <h3>Histórico de alterações</h3>
+          {historico.length === 0 ? <p className="entrada-panel-empty">Nenhuma alteração registrada.</p> : null}
           {historico.map((revisao) => {
             const autor = pessoa(revisao.createdByName, revisao.createdByRegistration)
             return (
@@ -1200,6 +1209,7 @@ export function TreinamentoAplicar({
         />
       ) : null}
 
+      {aba === 'turmas' || !podeAplicar ? (
       <section className="treinamento-bloco">
         <h3>Turmas</h3>
         {loading ? <p className="entrada-panel-empty">Carregando turmas...</p> : null}
@@ -1220,6 +1230,7 @@ export function TreinamentoAplicar({
           />
         ))}
       </section>
+      ) : null}
     </div>
   )
 }
