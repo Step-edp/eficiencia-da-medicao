@@ -222,6 +222,7 @@ function EventoCard({
 }) {
   const inputId = useId()
   const [digitalAberto, setDigitalAberto] = useState(false)
+  const [detalheAberto, setDetalheAberto] = useState(false)
   const [baixandoLista, setBaixandoLista] = useState(false)
   const [enviandoFotos, setEnviandoFotos] = useState(false)
   const [enviandoLista, setEnviandoLista] = useState(false)
@@ -303,29 +304,39 @@ function EventoCard({
 
   return (
     <article className="software-card treinamento-evento">
-      <header className="treinamento-evento-topo">
+      <button
+        type="button"
+        className="treinamento-evento-topo treinamento-evento-resumo"
+        aria-expanded={detalheAberto}
+        onClick={() => setDetalheAberto((aberto) => !aberto)}
+      >
         <div>
           <h3>{formatarData(evento.data)}</h3>
-          <p>Início {evento.horario}</p>
-          <p>Fim {evento.horarioFim || evento.horario}</p>
           <p>
-            {evento.aplicadorNome} ({evento.aplicadorMatricula})
+            {evento.horario}–{evento.horarioFim || evento.horario} · {evento.aplicadorNome}
           </p>
         </div>
-        <div className="treinamento-badges">
-          <span
-            className={`treinamento-badge ${
-              estado === 'Programado' ? 'programado' : estado === 'Cancelado' ? 'cancelado' : 'realizado'
-            }`}
-          >
-            {estado}
-          </span>
-          <span className={`treinamento-badge ${evento.modalidade}`}>
-            {evento.modalidade === 'online' ? 'Online' : evento.modalidade === 'hibrido' ? 'Híbrido' : 'Presencial'}
-          </span>
+        <div className="treinamento-evento-lado">
+          <div className="treinamento-badges">
+            <span
+              className={`treinamento-badge ${
+                estado === 'Programado' ? 'programado' : estado === 'Cancelado' ? 'cancelado' : 'realizado'
+              }`}
+            >
+              {estado}
+            </span>
+            <span className={`treinamento-badge ${evento.modalidade}`}>
+              {evento.modalidade === 'online' ? 'Online' : evento.modalidade === 'hibrido' ? 'Híbrido' : 'Presencial'}
+            </span>
+          </div>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
         </div>
-      </header>
+      </button>
 
+      {detalheAberto ? (
+      <>
       {cancelado ? (
         <p className="treinamento-cancelado-motivo">
           Cancelado{evento.justificativaCancelamento ? `: ${evento.justificativaCancelamento}` : '.'}
@@ -583,6 +594,8 @@ function EventoCard({
             <p className="field-hint">Ninguém fez check-in ainda.</p>
           )}
         </div>
+      ) : null}
+      </>
       ) : null}
     </article>
   )

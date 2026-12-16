@@ -11765,6 +11765,34 @@ input[type='file'] {
   align-items: flex-start;
 }
 
+.treinamento-evento-resumo {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.treinamento-evento-lado {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.treinamento-evento-resumo svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  transition: transform 0.15s ease;
+}
+
+.treinamento-evento-resumo[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
 .treinamento-evento-topo h3,
 .treinamento-evento-topo p {
   margin: 0;
