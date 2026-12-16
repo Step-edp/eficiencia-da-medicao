@@ -68,7 +68,13 @@ function recortarCapa(dataUrl: string, posX: number, posY: number, aspecto: numb
   })
 }
 
-export function TreinamentoPanel({ podeAplicar = false }: { podeAplicar?: boolean }) {
+export function TreinamentoPanel({
+  podeAplicar = false,
+  podeCancelar = false,
+}: {
+  podeAplicar?: boolean
+  podeCancelar?: boolean
+}) {
   const [treinamentos, setTreinamentos] = useState<TreinamentoRecord[]>([])
   const [loading, setLoading] = useState(true)
   const [formAberto, setFormAberto] = useState(false)
@@ -333,6 +339,7 @@ export function TreinamentoPanel({ podeAplicar = false }: { podeAplicar?: boolea
         treinamento={aberto.treinamento}
         iniciarFormulario={aberto.aplicar && podeAplicar}
         podeAplicar={podeAplicar}
+        podeCancelar={podeCancelar}
         onBack={() => setAberto(null)}
         onAtualizado={(atualizado) => {
           setTreinamentos((lista) =>

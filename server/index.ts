@@ -365,6 +365,7 @@ async function start() {
     rejectLabMedicaoViewOnlyMutations,
     addTreinamentoEvidencias,
   )
+  app.post('/api/treinamentos/eventos/:eventoId/cancelar', ...wrap(treinamentoEventoRoutes.cancel))
   app.post(
     '/api/treinamentos/eventos/:eventoId/presenca',
     requireAuth,

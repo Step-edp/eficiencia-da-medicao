@@ -970,6 +970,12 @@ export async function migrate() {
     WHERE horario_fim = ''
   `)
   await query(`
+    ALTER TABLE treinamento_eventos
+      ADD COLUMN IF NOT EXISTS cancelled_at TIMESTAMPTZ,
+      ADD COLUMN IF NOT EXISTS cancelled_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+      ADD COLUMN IF NOT EXISTS cancel_justification TEXT NOT NULL DEFAULT ''
+  `)
+  await query(`
     CREATE TABLE IF NOT EXISTS treinamento_evento_evidencias (
       id SERIAL PRIMARY KEY,
       evento_id INTEGER NOT NULL REFERENCES treinamento_eventos(id) ON DELETE CASCADE,

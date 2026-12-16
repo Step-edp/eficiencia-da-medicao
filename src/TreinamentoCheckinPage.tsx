@@ -10,6 +10,7 @@ type CheckinInfo = {
   aplicadorNome: string
   aplicadorMatricula: string
   iniciado?: boolean
+  cancelado?: boolean
 }
 
 function formatarData(iso: string) {
@@ -155,11 +156,15 @@ export function TreinamentoCheckinPage({ token }: { token: string }) {
           </button>
         ) : null}
 
-        {info && !info.iniciado && !confirmado ? (
+        {info?.cancelado ? (
+          <p className="treinamento-checkin-aguardando">Este evento foi cancelado.</p>
+        ) : null}
+
+        {info && !info.cancelado && !info.iniciado && !confirmado ? (
           <p className="treinamento-checkin-aguardando">Esse evento ainda não iniciou</p>
         ) : null}
 
-        {info?.iniciado && !confirmado ? (
+        {info?.iniciado && !info.cancelado && !confirmado ? (
           <form className="satisfaction-survey-form" onSubmit={(event) => void enviar(event)}>
             <label className="full-width">
               Nome completo

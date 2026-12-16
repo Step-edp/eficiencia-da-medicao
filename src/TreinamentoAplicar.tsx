@@ -22,17 +22,18 @@ function formatarData(iso: string) {
   return `${dia}/${mes}/${ano}`
 }
 
-function situacao(data: string, horario: string, horarioFim?: string | null) {
+function situacao(
+  data: string,
+  horario: string,
+  horarioFim?: string | null,
+  cancelado?: boolean,
+) {
+  if (cancelado) return 'Cancelado'
   const limite = horarioFim && horarioFim > horario ? horarioFim : horario
   const [ano, mes, dia] = data.split('-').map(Number)
   const [hora, minuto] = limite.split(':').map(Number)
   const instante = new Date(ano, (mes || 1) - 1, dia || 1, hora || 0, minuto || 0)
   return instante.getTime() > Date.now() ? 'Programado' : 'Realizado'
-}
-
-function faixaHorario(inicio: string, fim?: string | null) {
-  if (!fim || fim === inicio) return inicio
-  return `${inicio} às ${fim}`
 }
 
 function hoje() {
@@ -207,12 +208,14 @@ function ZonaUpload({
 function EventoCard({
   evento,
   podeAplicar,
+  podeCancelar,
   onEvento,
   onErro,
   onOk,
 }: {
   evento: TreinamentoEventoRecord
   podeAplicar: boolean
+  podeCancelar: boolean
   onEvento: (evento: TreinamentoEventoRecord) => void
   onErro: (mensagem: string) => void
   onOk: (mensagem: string) => void
@@ -222,8 +225,12 @@ function EventoCard({
   const [enviandoFotos, setEnviandoFotos] = useState(false)
   const [enviandoLista, setEnviandoLista] = useState(false)
   const [copiado, setCopiado] = useState(false)
+  const [cancelando, setCancelando] = useState(false)
+  const [justificativa, setJustificativa] = useState('')
+  const [salvandoCancelamento, setSalvandoCancelamento] = useState(false)
   const link = linkCheckin(evento.shareToken)
-  const estado = situacao(evento.data, evento.horario, evento.horarioFim)
+  const cancelado = Boolean(evento.cancelado)
+  const estado = situacao(evento.data, evento.horario, evento.horarioFim, cancelado)
 
   const copiar = async () => {
     try {
@@ -297,15 +304,19 @@ function EventoCard({
     <article className="software-card treinamento-evento">
       <header className="treinamento-evento-topo">
         <div>
-          <h3>
-            {formatarData(evento.data)} · {faixaHorario(evento.horario, evento.horarioFim)}
-          </h3>
+          <h3>{formatarData(evento.data)}</h3>
+          <p>Início {evento.horario}</p>
+          <p>Fim {evento.horarioFim || evento.horario}</p>
           <p>
             {evento.aplicadorNome} ({evento.aplicadorMatricula})
           </p>
         </div>
         <div className="treinamento-badges">
-          <span className={`treinamento-badge ${estado === 'Programado' ? 'programado' : 'realizado'}`}>
+          <span
+            className={`treinamento-badge ${
+              estado === 'Programado' ? 'programado' : estado === 'Cancelado' ? 'cancelado' : 'realizado'
+            }`}
+          >
             {estado}
           </span>
           <span className={`treinamento-badge ${evento.modalidade}`}>
@@ -313,6 +324,70 @@ function EventoCard({
           </span>
         </div>
       </header>
+
+      {cancelado ? (
+        <p className="treinamento-cancelado-motivo">
+          Cancelado{evento.justificativaCancelamento ? `: ${evento.justificativaCancelamento}` : '.'}
+        </p>
+      ) : null}
+
+      {podeCancelar && !cancelado ? (
+        <div className="treinamento-bloco">
+          {cancelando ? (
+            <>
+              <label className="full-width">
+                Justificativa do cancelamento
+                <textarea
+                  value={justificativa}
+                  onChange={(event) => setJustificativa(event.target.value)}
+                  rows={3}
+                  placeholder="Descreva o motivo do cancelamento"
+                  disabled={salvandoCancelamento}
+                />
+              </label>
+              <div className="area-actions">
+                <button
+                  type="button"
+                  className="secondary-button"
+                  disabled={salvandoCancelamento}
+                  onClick={() => {
+                    setCancelando(false)
+                    setJustificativa('')
+                  }}
+                >
+                  Voltar
+                </button>
+                <button
+                  type="button"
+                  className="danger-button"
+                  disabled={salvandoCancelamento || justificativa.trim().length < 5}
+                  onClick={() => {
+                    setSalvandoCancelamento(true)
+                    void api
+                      .cancelTreinamentoEvento(evento.id, justificativa.trim())
+                      .then(({ evento: atualizado }) => {
+                        onEvento(atualizado)
+                        onOk('Evento cancelado.')
+                        setCancelando(false)
+                        setJustificativa('')
+                      })
+                      .catch((erro: unknown) => {
+                        onErro(erro instanceof Error ? erro.message : 'Não foi possível cancelar o evento.')
+                      })
+                      .finally(() => setSalvandoCancelamento(false))
+                  }}
+                >
+                  {salvandoCancelamento ? 'Cancelando...' : 'Confirmar cancelamento'}
+                </button>
+              </div>
+            </>
+          ) : (
+            <button type="button" className="danger-button" onClick={() => setCancelando(true)}>
+              Cancelar evento
+            </button>
+          )}
+        </div>
+      ) : null}
 
       {evento.conteudo ? (
         <div className="treinamento-bloco">
@@ -771,12 +846,14 @@ export function TreinamentoAplicar({
   treinamento,
   iniciarFormulario,
   podeAplicar,
+  podeCancelar = false,
   onBack,
   onAtualizado,
 }: {
   treinamento: TreinamentoRecord
   iniciarFormulario: boolean
   podeAplicar: boolean
+  podeCancelar?: boolean
   onBack: () => void
   onAtualizado?: (treinamento: TreinamentoRecord) => void
 }) {
@@ -918,7 +995,11 @@ export function TreinamentoAplicar({
           ) : null}
           {(() => {
             const aberta = eventos
-              .filter((evento) => situacao(evento.data, evento.horario, evento.horarioFim) === 'Programado')
+              .filter(
+                (evento) =>
+                  !evento.cancelado &&
+                  situacao(evento.data, evento.horario, evento.horarioFim, evento.cancelado) === 'Programado',
+              )
               .sort((a, b) => `${a.data}T${a.horario}`.localeCompare(`${b.data}T${b.horario}`))[0]
             if (!aberta) {
               return <p className="treinamento-turma-aviso treinamento-turma-vazia">Sem turma prevista</p>
@@ -991,9 +1072,9 @@ export function TreinamentoAplicar({
                 Dia
                 <input type="date" value={data} onChange={(event) => setData(event.target.value)} required disabled={salvando} />
               </label>
-              <label>
-                Início
-                <input
+            <label>
+            Horário de início
+            <input
                   type="time"
                   value={horario}
                   onChange={(event) => setHorario(event.target.value)}
@@ -1001,9 +1082,9 @@ export function TreinamentoAplicar({
                   disabled={salvando}
                 />
               </label>
-              <label>
-                Fim
-                <input
+            <label>
+            Horário de fim
+            <input
                   type="time"
                   value={horarioFim}
                   onChange={(event) => setHorarioFim(event.target.value)}
@@ -1130,6 +1211,7 @@ export function TreinamentoAplicar({
             key={evento.id}
             evento={evento}
             podeAplicar={podeAplicar}
+            podeCancelar={podeCancelar}
             onEvento={(atualizado) =>
               setEventos((lista) => lista.map((item) => (item.id === atualizado.id ? atualizado : item)))
             }

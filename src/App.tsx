@@ -6926,6 +6926,7 @@ function HomePanel({
             <h2>Treinamento</h2>
             <TreinamentoPanel
               podeAplicar={currentUser.role === 'admin' || isTelemedicaoBackoffice(currentUser)}
+              podeCancelar={currentUser.role === 'admin'}
             />
           </section>
         </main>

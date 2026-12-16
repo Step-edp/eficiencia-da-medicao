@@ -397,6 +397,9 @@ export type TreinamentoEventoRecord = {
   shareToken: string
   revisaoId?: number | null
   createdAt: string
+  cancelado?: boolean
+  canceladoEm?: string | null
+  justificativaCancelamento?: string
   evidencias: TreinamentoEventoArquivo[]
   presencas: TreinamentoEventoArquivo[]
   checkins: TreinamentoCheckinRecord[]
@@ -1867,6 +1870,11 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ files }),
       timeoutMs: 180_000,
+    }),
+  cancelTreinamentoEvento: (eventoId: number, justificativa: string) =>
+    request<{ evento: TreinamentoEventoRecord }>(`/api/treinamentos/eventos/${eventoId}/cancelar`, {
+      method: 'POST',
+      body: JSON.stringify({ justificativa }),
     }),
   addTreinamentoPresenca: (eventoId: number, files: { name: string; dataUrl: string }[]) =>
     request<{ evento: TreinamentoEventoRecord }>(`/api/treinamentos/eventos/${eventoId}/presenca`, {

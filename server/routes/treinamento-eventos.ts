@@ -36,6 +36,8 @@ type EventoRow = {
   share_token: string
   revisao_id: number | null
   created_at: Date
+  cancelled_at: Date | null
+  cancel_justification: string
 }
 
 function inteiro(valor: unknown) {
@@ -159,6 +161,9 @@ async function montarEventos(rows: EventoRow[]) {
     shareToken: row.share_token,
     revisaoId: row.revisao_id,
     createdAt: row.created_at.toISOString(),
+    cancelado: Boolean(row.cancelled_at),
+    canceladoEm: row.cancelled_at ? row.cancelled_at.toISOString() : null,
+    justificativaCancelamento: (row.cancel_justification ?? '').trim(),
     evidencias: fotos.get(row.id) ?? [],
     presencas: listas.get(row.id) ?? [],
     checkins: (pessoas.get(row.id) ?? []).map((item) => ({
@@ -174,7 +179,7 @@ async function montarEventos(rows: EventoRow[]) {
 const EVENTO_SQL = `SELECT id, treinamento_id,
             to_char(realizado_em, 'YYYY-MM-DD') AS data,
             horario, horario_fim, modalidade, aplicador_nome, aplicador_matricula,
-            share_token, revisao_id, created_at
+            share_token, revisao_id, created_at, cancelled_at, cancel_justification
      FROM treinamento_eventos`
 
 function matriculaIgual(inscrita: string, usuario: string) {
@@ -344,7 +349,7 @@ export async function createTreinamentoEvento(req: Request, res: Response) {
      RETURNING id, treinamento_id,
                to_char(realizado_em, 'YYYY-MM-DD') AS data,
                horario, horario_fim, modalidade, aplicador_nome, aplicador_matricula,
-               share_token, revisao_id, created_at`,
+               share_token, revisao_id, created_at, cancelled_at, cancel_justification`,
     [treinamentoId, data, horario, horarioFim, modalidade, aplicadorNome, aplicadorMatricula, token, req.user?.id ?? null],
   )
   const evento = (await anexarConteudo(req, await montarEventos(created.rows)))[0]
@@ -468,10 +473,12 @@ export async function getPublicTreinamentoCheckin(req: Request, res: Response) {
     modalidade: 'presencial' | 'online'
     aplicador_nome: string
     aplicador_matricula: string
+    cancelled_at: Date | null
   }>(
     `SELECT t.name AS treinamento_nome,
             to_char(e.realizado_em, 'YYYY-MM-DD') AS data,
-            e.horario, e.horario_fim, e.modalidade, e.aplicador_nome, e.aplicador_matricula
+            e.horario, e.horario_fim, e.modalidade, e.aplicador_nome, e.aplicador_matricula,
+            e.cancelled_at
      FROM treinamento_eventos e
      JOIN treinamentos t ON t.id = e.treinamento_id
      WHERE e.share_token = $1`,
@@ -491,6 +498,7 @@ export async function getPublicTreinamentoCheckin(req: Request, res: Response) {
     aplicadorNome: row.aplicador_nome,
     aplicadorMatricula: row.aplicador_matricula,
     iniciado: eventoIniciado(row.data, row.horario),
+    cancelado: Boolean(row.cancelled_at),
   })
 }
 
@@ -522,14 +530,24 @@ export async function postPublicTreinamentoCheckin(req: Request, res: Response) 
     return
   }
 
-  const evento = await query<{ id: number; treinamento_id: number; data: string; horario: string }>(
-    `SELECT id, treinamento_id, to_char(realizado_em, 'YYYY-MM-DD') AS data, horario
+  const evento = await query<{
+    id: number
+    treinamento_id: number
+    data: string
+    horario: string
+    cancelled_at: Date | null
+  }>(
+    `SELECT id, treinamento_id, to_char(realizado_em, 'YYYY-MM-DD') AS data, horario, cancelled_at
      FROM treinamento_eventos
      WHERE share_token = $1`,
     [token],
   )
   if (!evento.rows[0]) {
     res.status(404).json({ error: 'Este link de treinamento não está mais disponível.' })
+    return
+  }
+  if (evento.rows[0].cancelled_at) {
+    res.status(403).json({ error: 'Este evento foi cancelado.' })
     return
   }
   if (!eventoIniciado(evento.rows[0].data, evento.rows[0].horario)) {
@@ -659,10 +677,66 @@ export async function getPublicTreinamentoComprovante(req: Request, res: Respons
   doc.end()
 }
 
+export async function cancelTreinamentoEvento(req: Request, res: Response) {
+  if (req.user?.role !== 'admin') {
+    res.status(403).json({ error: 'Apenas o administrador pode cancelar o evento.' })
+    return
+  }
+  const eventoId = inteiro(req.params.eventoId)
+  if (!eventoId) {
+    res.status(400).json({ error: 'Identificador inválido.' })
+    return
+  }
+  const justificativa =
+    typeof req.body?.justificativa === 'string' ? req.body.justificativa.trim() : ''
+  if (justificativa.length < 5) {
+    res.status(400).json({ error: 'Informe a justificativa do cancelamento (mínimo 5 caracteres).' })
+    return
+  }
+
+  const updated = await query<EventoRow>(
+    `UPDATE treinamento_eventos
+     SET cancelled_at = NOW(),
+         cancelled_by = $2,
+         cancel_justification = $3
+     WHERE id = $1
+       AND cancelled_at IS NULL
+     RETURNING id, treinamento_id,
+               to_char(realizado_em, 'YYYY-MM-DD') AS data,
+               horario, horario_fim, modalidade, aplicador_nome, aplicador_matricula,
+               share_token, revisao_id, created_at, cancelled_at, cancel_justification`,
+    [eventoId, req.user.id, justificativa],
+  )
+  const row = updated.rows[0]
+  if (!row) {
+    const existe = await query<{ cancelled_at: Date | null }>(
+      `SELECT cancelled_at FROM treinamento_eventos WHERE id = $1`,
+      [eventoId],
+    )
+    if (!existe.rows[0]) {
+      res.status(404).json({ error: 'Evento não encontrado.' })
+      return
+    }
+    res.status(400).json({ error: 'Este evento já foi cancelado.' })
+    return
+  }
+
+  const evento = (await anexarConteudo(req, await montarEventos([row])))[0]
+  await writeAuditLog(req, {
+    action: 'update',
+    entityType: 'treinamento',
+    entityId: String(row.treinamento_id),
+    summary: `Evento de ${row.data} ${row.horario}–${row.horario_fim} cancelado`,
+    newData: { justificativa, canceladoEm: row.cancelled_at },
+  })
+  res.json({ evento })
+}
+
 export const treinamentoEventoRoutes = {
   list: [requireAuth, listTreinamentoEventos],
   midia: [requireAuth, downloadTreinamentoEventoMidia],
   publicGet: [getPublicTreinamentoCheckin],
   publicPost: [postPublicTreinamentoCheckin],
   publicComprovante: [getPublicTreinamentoComprovante],
+  cancel: [requireAuth, cancelTreinamentoEvento],
 }

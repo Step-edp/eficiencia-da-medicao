@@ -179,6 +179,7 @@ export async function listTreinamentos(req: Request, res: Response) {
               )
               FROM treinamento_eventos e
               WHERE e.treinamento_id = t.id
+                AND e.cancelled_at IS NULL
                 AND e.horario ~ '^[0-2][0-9]:[0-5][0-9]$'
                 AND (${FIM_DO_EVENTO_SQL}) > (NOW() AT TIME ZONE 'America/Sao_Paulo')
               ORDER BY e.realizado_em, e.horario

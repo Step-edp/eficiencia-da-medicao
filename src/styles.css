@@ -11758,6 +11758,16 @@ input[type='file'] {
   color: var(--text-soft);
 }
 
+.treinamento-badge.cancelado {
+  background: rgba(255, 90, 90, 0.16);
+  color: #ffb4b4;
+}
+
+.treinamento-cancelado-motivo {
+  margin: 0;
+  color: #ffb4b4;
+}
+
 .treinamento-bloco {
   display: grid;
   gap: 8px;
