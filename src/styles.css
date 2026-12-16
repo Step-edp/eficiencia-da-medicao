@@ -1654,9 +1654,13 @@ button {
   font-size: 0.85rem;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 900px) {
   .inventario-serializar-scan-row {
     grid-template-columns: 1fr;
+  }
+
+  .inventario-serial-desktop-only {
+    display: none;
   }
 }
 

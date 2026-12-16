@@ -648,7 +648,7 @@ export function InventarioPanel({
                     setScanValue('')
                   }}
                 />
-                <label htmlFor="inventario-serial-scan">
+                <label className="inventario-serial-desktop-only" htmlFor="inventario-serial-scan">
                   Número de série (scanner ou digitação)
                 </label>
                 <div className="inventario-serializar-scan-row">
@@ -659,6 +659,7 @@ export function InventarioPanel({
                     inputMode="numeric"
                     autoComplete="off"
                     spellCheck={false}
+                    aria-label="Número de série"
                     placeholder="Escaneie ou digite o nº de série e pressione Enter"
                     value={scanValue}
                     disabled={readOnly}
@@ -672,7 +673,7 @@ export function InventarioPanel({
                     Registrar
                   </button>
                 </div>
-                <p className="inventario-serializar-hint">
+                <p className="inventario-serializar-hint inventario-serial-desktop-only">
                   No celular, toque em Escanear com a câmera e aponte para o código. O
                   leitor USB continua funcionando como teclado: o Enter registra sozinho.
                 </p>

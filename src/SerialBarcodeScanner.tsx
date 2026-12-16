@@ -137,9 +137,7 @@ export function SerialBarcodeScanner({
         <video ref={videoRef} muted playsInline autoPlay />
         <div className="inventario-serial-camera-frame" />
       </div>
-      {open ? (
-        <p className="inventario-serializar-hint">Aponte a câmera para o código de barras.</p>
-      ) : (
+      {open ? null : (
         <button
           type="button"
           className="primary-button inventario-serial-camera-open"
