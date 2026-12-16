@@ -234,14 +234,21 @@ function EventoCard({
   const cancelado = Boolean(evento.cancelado)
   const estado = situacao(evento.data, evento.horario, evento.horarioFim, cancelado)
 
-  const copiar = async () => {
+  const copiarLink = async () => {
     try {
-      const resultado = await compartilharEvento(evento.shareToken, 'Inscrição no treinamento')
-      if (resultado !== 'copied') return
+      await navigator.clipboard.writeText(link)
       setCopiado(true)
       window.setTimeout(() => setCopiado(false), 2000)
     } catch {
-      onErro('Não foi possível compartilhar o evento. Selecione o endereço e copie manualmente.')
+      onErro('Não foi possível copiar o link.')
+    }
+  }
+
+  const compartilhar = async () => {
+    try {
+      await compartilharEvento(evento.shareToken, 'Inscrição no treinamento')
+    } catch {
+      onErro('Não foi possível compartilhar o evento.')
     }
   }
 
@@ -394,7 +401,7 @@ function EventoCard({
               </div>
             </>
           ) : (
-            <button type="button" className="danger-button" onClick={() => setCancelando(true)}>
+            <button type="button" className="treinamento-cancelar" onClick={() => setCancelando(true)}>
               Cancelar evento
             </button>
           )}
@@ -439,8 +446,11 @@ function EventoCard({
         <h4>Link para inscrição</h4>
         <div className="treinamento-link-row">
           <input type="text" readOnly value={link} onFocus={(event) => event.currentTarget.select()} />
-          <button type="button" className="secondary-button" onClick={() => void copiar()}>
-            {copiado ? 'Link copiado' : 'Compartilhar'}
+          <button type="button" className="secondary-button" onClick={() => void compartilhar()}>
+            Compartilhar
+          </button>
+          <button type="button" className="secondary-button" onClick={() => void copiarLink()}>
+            {copiado ? 'Link copiado' : 'Copiar link'}
           </button>
         </div>
       </div>

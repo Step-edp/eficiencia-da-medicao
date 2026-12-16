@@ -11861,6 +11861,25 @@ input[type='file'] {
   margin: 0;
 }
 
+.treinamento-cancelar {
+  justify-self: start;
+  width: auto;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: rgba(255, 176, 176, 0.78);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.treinamento-cancelar:hover {
+  color: #ffd0d0;
+}
+
 .treinamento-link-row {
   display: flex;
   flex-wrap: wrap;
