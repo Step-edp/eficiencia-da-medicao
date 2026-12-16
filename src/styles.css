@@ -11780,6 +11780,21 @@ input[type='file'] {
   margin-top: 16px;
 }
 
+.treinamento-aplicar > .treinamento-bloco {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  border-radius: 0;
+}
+
+.treinamento-evento .treinamento-bloco {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 14px 0 0;
+  border-top: 1px solid rgba(24, 216, 240, 0.16);
+}
+
 .treinamento-bloco h4 {
   margin: 0;
 }
