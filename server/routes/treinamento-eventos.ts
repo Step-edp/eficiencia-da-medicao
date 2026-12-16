@@ -509,6 +509,7 @@ export async function getPublicTreinamentoCheckin(req: Request, res: Response) {
     aplicadorNome: row.aplicador_nome,
     aplicadorMatricula: row.aplicador_matricula,
     iniciado: eventoIniciado(row.data, row.horario),
+    encerrado: eventoConcluido(row.data, row.horario, row.horario_fim),
     cancelado: Boolean(row.cancelled_at),
   })
 }
@@ -546,9 +547,10 @@ export async function postPublicTreinamentoCheckin(req: Request, res: Response) 
     treinamento_id: number
     data: string
     horario: string
+    horario_fim: string
     cancelled_at: Date | null
   }>(
-    `SELECT id, treinamento_id, to_char(realizado_em, 'YYYY-MM-DD') AS data, horario, cancelled_at
+    `SELECT id, treinamento_id, to_char(realizado_em, 'YYYY-MM-DD') AS data, horario, horario_fim, cancelled_at
      FROM treinamento_eventos
      WHERE share_token = $1`,
     [token],
@@ -563,6 +565,10 @@ export async function postPublicTreinamentoCheckin(req: Request, res: Response) 
   }
   if (!eventoIniciado(evento.rows[0].data, evento.rows[0].horario)) {
     res.status(403).json({ error: 'Esse evento ainda não iniciou' })
+    return
+  }
+  if (eventoConcluido(evento.rows[0].data, evento.rows[0].horario, evento.rows[0].horario_fim)) {
+    res.status(403).json({ error: 'O check-in deste evento já encerrou.' })
     return
   }
 

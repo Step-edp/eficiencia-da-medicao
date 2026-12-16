@@ -10,6 +10,7 @@ type CheckinInfo = {
   aplicadorNome: string
   aplicadorMatricula: string
   iniciado?: boolean
+  encerrado?: boolean
   cancelado?: boolean
 }
 
@@ -164,7 +165,11 @@ export function TreinamentoCheckinPage({ token }: { token: string }) {
           <p className="treinamento-checkin-aguardando">Esse evento ainda não iniciou</p>
         ) : null}
 
-        {info?.iniciado && !info.cancelado && !confirmado ? (
+        {info && !info.cancelado && info.encerrado && !confirmado ? (
+          <p className="treinamento-checkin-aguardando">O check-in deste evento já encerrou.</p>
+        ) : null}
+
+        {info?.iniciado && !info.encerrado && !info.cancelado && !confirmado ? (
           <form className="satisfaction-survey-form" onSubmit={(event) => void enviar(event)}>
             <label className="full-width">
               Nome completo
