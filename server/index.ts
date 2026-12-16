@@ -373,6 +373,10 @@ async function start() {
     addTreinamentoPresenca,
   )
   app.get('/api/treinamentos/eventos/midias/:tipo/:midiaId', ...wrap(treinamentoEventoRoutes.midia))
+  app.get(
+    '/api/treinamentos/eventos/:eventoId/presenca-digital',
+    ...wrap(treinamentoEventoRoutes.listaDigital),
+  )
   app.get('/api/public/treinamento-checkin/:token', ...wrap(treinamentoEventoRoutes.publicGet))
   app.get(
     '/api/public/treinamento-checkin/:token/comprovante',

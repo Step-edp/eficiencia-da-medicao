@@ -222,6 +222,7 @@ function EventoCard({
 }) {
   const inputId = useId()
   const [digitalAberto, setDigitalAberto] = useState(false)
+  const [baixandoLista, setBaixandoLista] = useState(false)
   const [enviandoFotos, setEnviandoFotos] = useState(false)
   const [enviandoLista, setEnviandoLista] = useState(false)
   const [copiado, setCopiado] = useState(false)
@@ -521,14 +522,36 @@ function EventoCard({
         )}
       </div>
 
-      <button
-        type="button"
-        className="treinamento-digital-button"
-        onClick={() => setDigitalAberto((aberto) => !aberto)}
-      >
-        Lista de presença digital
-        {evento.checkins.length ? ` · ${evento.checkins.length}` : ''}
-      </button>
+      <div className="treinamento-digital-acoes">
+        <button
+          type="button"
+          className="treinamento-digital-button"
+          onClick={() => setDigitalAberto((aberto) => !aberto)}
+        >
+          Lista de presença digital
+          {evento.checkins.length ? ` · ${evento.checkins.length}` : ''}
+        </button>
+        <button
+          type="button"
+          className="treinamento-digital-download"
+          aria-label="Baixar lista de presença digital"
+          title="Baixar lista de presença digital"
+          disabled={baixandoLista}
+          onClick={() => {
+            setBaixandoLista(true)
+            void api
+              .downloadTreinamentoPresencaDigital(evento.id)
+              .catch(() => onErro('Não foi possível baixar a lista de presença.'))
+              .finally(() => setBaixandoLista(false))
+          }}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 4v10" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+            <path d="M8 10l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M5 19h14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+          </svg>
+        </button>
+      </div>
 
       {digitalAberto ? (
         <div className="treinamento-digital">

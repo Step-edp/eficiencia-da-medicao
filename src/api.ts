@@ -1882,6 +1882,25 @@ export const api = {
       body: JSON.stringify({ files }),
       timeoutMs: 180_000,
     }),
+  downloadTreinamentoPresencaDigital: async (eventoId: number) => {
+    const response = await fetch(`/api/treinamentos/eventos/${eventoId}/presenca-digital`, {
+      credentials: 'include',
+    })
+    if (!response.ok) {
+      const payload = (await response.json().catch(() => ({}))) as { error?: string }
+      throw new ApiError(response.status, payload.error ?? 'Não foi possível baixar a lista de presença.')
+    }
+    const blob = await response.blob()
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'lista-presenca-digital.pdf'
+    link.rel = 'noopener'
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1500)
+  },
   downloadTreinamentoEventoMidia: async (
     tipo: 'evidencias' | 'presenca',
     id: number,

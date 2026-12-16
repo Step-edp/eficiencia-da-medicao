@@ -694,6 +694,133 @@ export async function getPublicTreinamentoComprovante(req: Request, res: Respons
   doc.end()
 }
 
+export async function downloadPresencaDigital(req: Request, res: Response) {
+  const eventoId = inteiro(req.params.eventoId)
+  if (!eventoId) {
+    res.status(400).json({ error: 'Identificador inválido.' })
+    return
+  }
+
+  const evento = await query<{
+    treinamento_nome: string
+    data: string
+    horario: string
+    horario_fim: string
+    modalidade: Modalidade
+    aplicador_nome: string
+    aplicador_matricula: string
+  }>(
+    `SELECT t.name AS treinamento_nome,
+            to_char(e.realizado_em, 'YYYY-MM-DD') AS data,
+            e.horario, e.horario_fim, e.modalidade, e.aplicador_nome, e.aplicador_matricula
+     FROM treinamento_eventos e
+     JOIN treinamentos t ON t.id = e.treinamento_id
+     WHERE e.id = $1`,
+    [eventoId],
+  )
+  const row = evento.rows[0]
+  if (!row) {
+    res.status(404).json({ error: 'Turma não encontrada.' })
+    return
+  }
+
+  const pessoas = await query<{
+    nome: string
+    matricula: string
+    whatsapp: string
+    created_at: Date
+  }>(
+    `SELECT nome, matricula, whatsapp, created_at
+     FROM treinamento_evento_checkins
+     WHERE evento_id = $1
+     ORDER BY created_at, id`,
+    [eventoId],
+  )
+
+  const data = row.data.split('-').reverse().join('/')
+  const horario =
+    row.horario_fim && row.horario_fim !== row.horario
+      ? `${row.horario} às ${row.horario_fim}`
+      : row.horario
+  const arquivo = `lista-presenca-digital-${row.data}.pdf`
+
+  res.setHeader('Content-Type', 'application/pdf')
+  res.setHeader('Content-Disposition', `attachment; filename="${arquivo}"`)
+
+  const doc = new PDFDocument({ size: 'A4', margin: 48 })
+  doc.pipe(res)
+  doc.fillColor('#0b2540').font('Helvetica-Bold').fontSize(22).text('EDP')
+  doc.moveDown(0.15)
+  doc.font('Helvetica').fontSize(11).fillColor('#5b6b7c').text('Telemedição')
+  doc.moveDown(1)
+  doc.fillColor('#0b2540').font('Helvetica-Bold').fontSize(18).text('Lista de presença digital')
+  doc.moveDown(0.6)
+
+  const cabecalho: Array<[string, string]> = [
+    ['Treinamento', row.treinamento_nome],
+    ['Data', data],
+    ['Horário', horario],
+    ['Modalidade', rotuloModalidade(row.modalidade)],
+    ['Aplicado por', `${row.aplicador_nome} (${row.aplicador_matricula})`],
+    ['Presenças', String(pessoas.rows.length)],
+  ]
+  for (const [rotulo, valor] of cabecalho) {
+    doc.font('Helvetica').fontSize(9).fillColor('#5b6b7c').text(rotulo, { continued: false })
+    doc.font('Helvetica-Bold').fontSize(12).fillColor('#0b2540').text(valor)
+    doc.moveDown(0.25)
+  }
+
+  doc.moveDown(0.6)
+  const esquerda = doc.page.margins.left
+  const largura = doc.page.width - doc.page.margins.left - doc.page.margins.right
+  const colunas = [28, 190, 95, 105, largura - 28 - 190 - 95 - 105]
+
+  const desenharCabecalho = () => {
+    const y = doc.y
+    doc.font('Helvetica-Bold').fontSize(9).fillColor('#0b2540')
+    const titulos = ['#', 'Nome', 'Matrícula', 'WhatsApp', 'Check-in']
+    let x = esquerda
+    titulos.forEach((titulo, indice) => {
+      doc.text(titulo, x, y, { width: colunas[indice], lineBreak: false })
+      x += colunas[indice]
+    })
+    doc.moveTo(esquerda, y + 14).lineTo(esquerda + largura, y + 14).strokeColor('#c5d0da').stroke()
+    doc.y = y + 20
+  }
+
+  desenharCabecalho()
+
+  if (!pessoas.rows.length) {
+    doc.font('Helvetica').fontSize(11).fillColor('#243447').text('Nenhum check-in registrado.')
+    doc.end()
+    return
+  }
+
+  pessoas.rows.forEach((pessoa, indice) => {
+    if (doc.y > doc.page.height - doc.page.margins.bottom - 36) {
+      doc.addPage()
+      desenharCabecalho()
+    }
+    const y = doc.y
+    const valores = [
+      String(indice + 1),
+      pessoa.nome,
+      pessoa.matricula,
+      pessoa.whatsapp,
+      formatarCheckin(pessoa.created_at),
+    ]
+    doc.font('Helvetica').fontSize(10).fillColor('#243447')
+    let x = esquerda
+    valores.forEach((valor, coluna) => {
+      doc.text(valor, x, y, { width: colunas[coluna] - 8, lineBreak: false, ellipsis: true })
+      x += colunas[coluna]
+    })
+    doc.y = y + 18
+  })
+
+  doc.end()
+}
+
 export async function cancelTreinamentoEvento(req: Request, res: Response) {
   if (req.user?.role !== 'admin') {
     res.status(403).json({ error: 'Apenas o administrador pode cancelar o evento.' })
@@ -752,6 +879,7 @@ export async function cancelTreinamentoEvento(req: Request, res: Response) {
 export const treinamentoEventoRoutes = {
   list: [requireAuth, listTreinamentoEventos],
   midia: [requireAuth, downloadTreinamentoEventoMidia],
+  listaDigital: [requireAuth, downloadPresencaDigital],
   publicGet: [getPublicTreinamentoCheckin],
   publicPost: [postPublicTreinamentoCheckin],
   publicComprovante: [getPublicTreinamentoComprovante],
