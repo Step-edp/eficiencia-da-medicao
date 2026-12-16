@@ -98,6 +98,14 @@ function InventarioTrailIcon({ step }: { step: string }) {
   )
 }
 
+function PlayIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M8 5.5v13l11-6.5L8 5.5z" fill="currentColor" />
+    </svg>
+  )
+}
+
 function UploadIcon() {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -138,6 +146,7 @@ export function InventarioPanel({
   )
   const [activeTrailStep, setActiveTrailStep] = useState<InventarioTrailStepKey>('IQ09')
   const [completedStepKeys, setCompletedStepKeys] = useState<InventarioTrailStepKey[]>([])
+  const [runningIq09, setRunningIq09] = useState(false)
   const [uploadingIq09, setUploadingIq09] = useState(false)
   const [loadingExport, setLoadingExport] = useState(false)
   const [iq09Columns, setIq09Columns] = useState<string[]>([...IQ09_COLUMNS])
@@ -171,6 +180,7 @@ export function InventarioPanel({
     setActiveTrailStep('IQ09')
     setCompletedStepKeys([])
     setFeedback(null)
+    setRunningIq09(false)
     setUploadingIq09(false)
     setIq09Columns([...IQ09_COLUMNS])
     setIq09Rows([])
@@ -248,7 +258,7 @@ export function InventarioPanel({
 
     setActiveTrailStep(stepKey as InventarioTrailStepKey)
 
-    // IQ09 só conclui ao importar a planilha; Serializar ao registrar séries.
+    // IQ09 só conclui ao executar o script ou importar a planilha; Serializar ao registrar séries.
     if (stepKey === 'IQ09' || stepKey === 'Serializar') {
       setFeedback(null)
       return
@@ -265,8 +275,48 @@ export function InventarioPanel({
     })
   }
 
+  const applyIq09Result = (result: {
+    columns?: string[]
+    rows?: Array<Record<string, string>>
+    message?: string
+  }) => {
+    const columns = result.columns?.length ? result.columns : [...IQ09_COLUMNS]
+    const rows = result.rows ?? []
+    setIq09Columns(columns)
+    setIq09Rows(rows)
+    completeStep('IQ09')
+    setFeedback({
+      type: 'success',
+      message:
+        result.message ||
+        `IQ09 carregou ${rows.length} registro(s) para ${openMonth ? monthTitle(openMonth) : 'o mês'}.`,
+    })
+  }
+
+  const handleRunIq09 = async () => {
+    if (readOnly || !openMonth || runningIq09 || uploadingIq09) return
+
+    setRunningIq09(true)
+    setFeedback(null)
+
+    try {
+      const result = await api.runIq09Script({ monthKey: openMonth.key })
+      applyIq09Result(result)
+    } catch (error) {
+      setFeedback({
+        type: 'error',
+        message:
+          error instanceof ApiError
+            ? error.message
+            : 'Não foi possível executar o script IQ09.',
+      })
+    } finally {
+      setRunningIq09(false)
+    }
+  }
+
   const handleUploadIq09 = async (file: File) => {
-    if (readOnly || !openMonth || uploadingIq09) return
+    if (readOnly || !openMonth || runningIq09 || uploadingIq09) return
 
     const extension = file.name.includes('.')
       ? file.name.slice(file.name.lastIndexOf('.')).toLowerCase()
@@ -297,17 +347,7 @@ export function InventarioPanel({
         fileName: file.name,
         fileBase64,
       })
-      const columns = result.columns?.length > 0 ? result.columns : [...IQ09_COLUMNS]
-      const rows = result.rows ?? []
-      setIq09Columns(columns)
-      setIq09Rows(rows)
-      completeStep('IQ09')
-      setFeedback({
-        type: 'success',
-        message:
-          result.message ||
-          `IQ09 carregou ${rows.length} registro(s) para ${monthTitle(openMonth)}.`,
-      })
+      applyIq09Result(result)
     } catch (error) {
       setFeedback({
         type: 'error',
@@ -421,7 +461,7 @@ export function InventarioPanel({
                 <p className="inventario-iq09-run-hint">
                   {iq09Completed
                     ? `IQ09 com ${iq09Rows.length} registro(s) para ${monthTitle(openMonth)}. Você pode avançar para Serializar.`
-                    : `Envie a planilha exportada do IQ09 para ${monthTitle(openMonth)}.`}
+                    : `Execute o script IQ09 ou envie a planilha exportada para ${monthTitle(openMonth)}.`}
                 </p>
                 <input
                   ref={iq09FileInputRef}
@@ -434,31 +474,58 @@ export function InventarioPanel({
                     if (file) void handleUploadIq09(file)
                   }}
                 />
-                <button
-                  type="button"
-                  className="inventario-iq09-play"
-                  onClick={() => iq09FileInputRef.current?.click()}
-                  disabled={readOnly || uploadingIq09}
-                  aria-label={
-                    uploadingIq09 ? 'Enviando planilha IQ09' : 'Enviar planilha IQ09'
-                  }
-                  title="Enviar planilha IQ09"
-                >
-                  <span className="inventario-iq09-play-icon" aria-hidden="true">
-                    {uploadingIq09 ? (
-                      <span className="inventario-iq09-spinner" />
-                    ) : (
-                      <UploadIcon />
-                    )}
-                  </span>
-                  <span className="inventario-iq09-play-label">
-                    {uploadingIq09
-                      ? 'Enviando…'
-                      : iq09Completed
-                        ? 'Enviar outra planilha'
-                        : 'Enviar planilha'}
-                  </span>
-                </button>
+                <div className="inventario-iq09-actions">
+                  <button
+                    type="button"
+                    className="inventario-iq09-play"
+                    onClick={() => void handleRunIq09()}
+                    disabled={readOnly || runningIq09 || uploadingIq09}
+                    aria-label={
+                      runningIq09 ? 'Executando script IQ09' : 'Executar script IQ09'
+                    }
+                    title="Executar script IQ09"
+                  >
+                    <span className="inventario-iq09-play-icon" aria-hidden="true">
+                      {runningIq09 ? (
+                        <span className="inventario-iq09-spinner" />
+                      ) : (
+                        <PlayIcon />
+                      )}
+                    </span>
+                    <span className="inventario-iq09-play-label">
+                      {runningIq09
+                        ? 'Executando…'
+                        : iq09Completed
+                          ? 'Executar novamente'
+                          : 'Executar IQ09'}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    className="inventario-iq09-play inventario-iq09-upload"
+                    onClick={() => iq09FileInputRef.current?.click()}
+                    disabled={readOnly || runningIq09 || uploadingIq09}
+                    aria-label={
+                      uploadingIq09 ? 'Enviando planilha IQ09' : 'Enviar planilha IQ09'
+                    }
+                    title="Enviar planilha IQ09"
+                  >
+                    <span className="inventario-iq09-play-icon" aria-hidden="true">
+                      {uploadingIq09 ? (
+                        <span className="inventario-iq09-spinner" />
+                      ) : (
+                        <UploadIcon />
+                      )}
+                    </span>
+                    <span className="inventario-iq09-play-label">
+                      {uploadingIq09
+                        ? 'Enviando…'
+                        : iq09Completed
+                          ? 'Enviar outra planilha'
+                          : 'Enviar planilha'}
+                    </span>
+                  </button>
+                </div>
               </div>
 
               <div className="entrada-table-wrap inventario-iq09-table-wrap">
@@ -478,7 +545,8 @@ export function InventarioPanel({
                     ) : iq09Rows.length === 0 ? (
                       <tr>
                         <td colSpan={iq09Columns.length}>
-                          Nenhum registro IQ09 carregado. Envie a planilha exportada do IQ09.
+                          Nenhum registro IQ09 carregado. Execute o script ou envie a planilha
+                          exportada.
                         </td>
                       </tr>
                     ) : (

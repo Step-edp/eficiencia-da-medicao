@@ -1361,6 +1361,13 @@ button {
   line-height: 1.45;
 }
 
+.inventario-iq09-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+}
+
 .inventario-iq09-play {
   display: inline-flex;
   align-items: center;
@@ -1390,6 +1397,29 @@ button {
   cursor: wait;
 }
 
+.inventario-iq09-upload {
+  color: #e7ffe8;
+  background: transparent;
+  border: 1px solid rgba(125, 255, 58, 0.55);
+  box-shadow: none;
+}
+
+.inventario-iq09-upload:hover:not(:disabled),
+.inventario-iq09-upload:focus-visible:not(:disabled) {
+  background: rgba(125, 255, 58, 0.08);
+  box-shadow: none;
+}
+
+.inventario-iq09-upload .inventario-iq09-play-icon {
+  background: rgba(125, 255, 58, 0.16);
+  color: #b6ff8a;
+}
+
+.inventario-iq09-upload .inventario-iq09-spinner {
+  border-color: rgba(182, 255, 138, 0.28);
+  border-top-color: #b6ff8a;
+}
+
 .inventario-iq09-play-icon {
   display: grid;
   place-items: center;
@@ -1403,6 +1433,10 @@ button {
 .inventario-iq09-play-icon svg {
   width: 1.15rem;
   height: 1.15rem;
+}
+
+.inventario-iq09-play:not(.inventario-iq09-upload) .inventario-iq09-play-icon svg {
+  margin-left: 2px;
 }
 
 .inventario-iq09-spinner {
@@ -11830,8 +11864,14 @@ input[type='file'] {
   margin-bottom: 8px;
 }
 
-.treinamento-digital-button {
+.treinamento-digital-acoes {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin-top: 16px;
+}
+
+.treinamento-digital-button {
   border-radius: 999px;
   border: 1px solid rgba(24, 216, 240, 0.55);
   background: rgba(24, 216, 240, 0.12);
@@ -11840,6 +11880,28 @@ input[type='file'] {
   font-weight: 700;
   padding: 10px 18px;
   cursor: pointer;
+}
+
+.treinamento-digital-download {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  border: 1px solid rgba(24, 216, 240, 0.55);
+  background: rgba(24, 216, 240, 0.12);
+  color: var(--cyan-500);
+  cursor: pointer;
+}
+
+.treinamento-digital-download svg {
+  width: 18px;
+  height: 18px;
+}
+
+.treinamento-digital-download:disabled {
+  opacity: 0.55;
+  cursor: wait;
 }
 
 .treinamento-digital {
