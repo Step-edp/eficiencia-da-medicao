@@ -967,8 +967,110 @@ export function TreinamentoAplicar({
         />
       ) : null}
 
+      {podeAplicar ? (
+        <section className="treinamento-bloco">
+          <h3>Nova turma</h3>
+          <p className="field-hint">Marque o dia e o horário da próxima aplicação deste treinamento.</p>
+          <button
+            type="button"
+            className="treinamento-aplicar-button"
+            onClick={() => {
+              setFeedback(null)
+              setFormAberto((aberto) => !aberto)
+            }}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="4" y="5" width="16" height="15" rx="2" fill="none" stroke="currentColor" strokeWidth="2" />
+              <path d="M8 3v4M16 3v4M4 10h16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            </svg>
+            {formAberto ? 'Fechar formulário' : 'Nova turma'}
+          </button>
+          {formAberto ? (
+            <form className="material-form-grid apresentacao-form" onSubmit={(event) => void aplicar(event)}>
+              <label className="full-width">
+                Dia
+                <input type="date" value={data} onChange={(event) => setData(event.target.value)} required disabled={salvando} />
+              </label>
+              <label>
+                Início
+                <input
+                  type="time"
+                  value={horario}
+                  onChange={(event) => setHorario(event.target.value)}
+                  required
+                  disabled={salvando}
+                />
+              </label>
+              <label>
+                Fim
+                <input
+                  type="time"
+                  value={horarioFim}
+                  onChange={(event) => setHorarioFim(event.target.value)}
+                  required
+                  disabled={salvando}
+                />
+              </label>
+              <p className="field-hint full-width">
+                Pode ser o dia em que o treinamento já foi realizado ou a data programada.
+              </p>
+              <div className="full-width">
+                <span className="treinamento-campo-titulo">Formato</span>
+                <div className="treinamento-modalidade">
+                  <button
+                    type="button"
+                    className={modalidade === 'presencial' ? 'ativo' : ''}
+                    onClick={() => setModalidade('presencial')}
+                    disabled={salvando}
+                  >
+                    Presencial
+                  </button>
+                  <button
+                    type="button"
+                    className={modalidade === 'online' ? 'ativo' : ''}
+                    onClick={() => setModalidade('online')}
+                    disabled={salvando}
+                  >
+                    Online
+                  </button>
+                </div>
+              </div>
+              <label htmlFor={`${formId}-nome`}>
+                Nome de quem aplica
+                <input
+                  id={`${formId}-nome`}
+                  type="text"
+                  value={aplicadorNome}
+                  onChange={(event) => setAplicadorNome(event.target.value)}
+                  placeholder="Nome completo"
+                  disabled={salvando}
+                  required
+                />
+              </label>
+              <label htmlFor={`${formId}-matricula`}>
+                Matrícula de quem aplica
+                <input
+                  id={`${formId}-matricula`}
+                  type="text"
+                  value={aplicadorMatricula}
+                  onChange={(event) => setAplicadorMatricula(event.target.value)}
+                  placeholder="Matrícula"
+                  disabled={salvando}
+                  required
+                />
+              </label>
+              <div className="full-width area-actions">
+                <button type="submit" className="primary-button" disabled={salvando}>
+                  {salvando ? 'Salvando...' : 'Salvar turma'}
+                </button>
+              </div>
+            </form>
+          ) : null}
+        </section>
+      ) : null}
+
       {podeAplicar && historico.length ? (
-        <section className="treinamento-historico">
+        <section className="treinamento-historico treinamento-bloco">
           <h3>Histórico de alterações</h3>
           {historico.map((revisao) => {
             const autor = pessoa(revisao.createdByName, revisao.createdByRegistration)
@@ -1017,118 +1119,25 @@ export function TreinamentoAplicar({
         />
       ) : null}
 
-      {podeAplicar ? (
-      <button
-        type="button"
-        className="treinamento-aplicar-button"
-        onClick={() => {
-          setFeedback(null)
-          setFormAberto((aberto) => !aberto)
-        }}
-      >
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <rect x="4" y="5" width="16" height="15" rx="2" fill="none" stroke="currentColor" strokeWidth="2" />
-          <path d="M8 3v4M16 3v4M4 10h16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-        </svg>
-        {formAberto ? 'Fechar formulário' : 'Aplicar treinamento'}
-      </button>
-      ) : null}
-
-      {formAberto ? (
-        <form className="material-form-grid apresentacao-form" onSubmit={(event) => void aplicar(event)}>
-          <label className="full-width">
-            Dia
-            <input type="date" value={data} onChange={(event) => setData(event.target.value)} required disabled={salvando} />
-          </label>
-          <label>
-            Início
-            <input
-              type="time"
-              value={horario}
-              onChange={(event) => setHorario(event.target.value)}
-              required
-              disabled={salvando}
-            />
-          </label>
-          <label>
-            Fim
-            <input
-              type="time"
-              value={horarioFim}
-              onChange={(event) => setHorarioFim(event.target.value)}
-              required
-              disabled={salvando}
-            />
-          </label>
-          <p className="field-hint full-width">
-            Pode ser o dia em que o treinamento já foi realizado ou a data programada.
-          </p>
-          <div className="full-width">
-            <span className="treinamento-campo-titulo">Formato</span>
-            <div className="treinamento-modalidade">
-              <button
-                type="button"
-                className={modalidade === 'presencial' ? 'ativo' : ''}
-                onClick={() => setModalidade('presencial')}
-                disabled={salvando}
-              >
-                Presencial
-              </button>
-              <button
-                type="button"
-                className={modalidade === 'online' ? 'ativo' : ''}
-                onClick={() => setModalidade('online')}
-                disabled={salvando}
-              >
-                Online
-              </button>
-            </div>
-          </div>
-          <label htmlFor={`${formId}-nome`}>
-            Nome de quem aplica
-            <input
-              id={`${formId}-nome`}
-              type="text"
-              value={aplicadorNome}
-              onChange={(event) => setAplicadorNome(event.target.value)}
-              placeholder="Nome completo"
-              disabled={salvando}
-              required
-            />
-          </label>
-          <label htmlFor={`${formId}-matricula`}>
-            Matrícula de quem aplica
-            <input
-              id={`${formId}-matricula`}
-              type="text"
-              value={aplicadorMatricula}
-              onChange={(event) => setAplicadorMatricula(event.target.value)}
-              placeholder="Matrícula"
-              disabled={salvando}
-              required
-            />
-          </label>
-          <div className="full-width area-actions">
-            <button type="submit" className="primary-button" disabled={salvando}>
-              {salvando ? 'Salvando...' : 'Salvar aplicação'}
-            </button>
-          </div>
-        </form>
-      ) : null}
-
-      {loading ? <p className="entrada-panel-empty">Carregando aplicações...</p> : null}
-      {eventos.map((evento) => (
-        <EventoCard
-          key={evento.id}
-          evento={evento}
-          podeAplicar={podeAplicar}
-          onEvento={(atualizado) =>
-            setEventos((lista) => lista.map((item) => (item.id === atualizado.id ? atualizado : item)))
-          }
-          onErro={(mensagem) => setFeedback({ type: 'error', message: mensagem })}
-          onOk={(mensagem) => setFeedback({ type: 'success', message: mensagem })}
-        />
-      ))}
+      <section className="treinamento-bloco">
+        <h3>Turmas</h3>
+        {loading ? <p className="entrada-panel-empty">Carregando turmas...</p> : null}
+        {!loading && eventos.length === 0 ? (
+          <p className="entrada-panel-empty">Nenhuma turma registrada.</p>
+        ) : null}
+        {eventos.map((evento) => (
+          <EventoCard
+            key={evento.id}
+            evento={evento}
+            podeAplicar={podeAplicar}
+            onEvento={(atualizado) =>
+              setEventos((lista) => lista.map((item) => (item.id === atualizado.id ? atualizado : item)))
+            }
+            onErro={(mensagem) => setFeedback({ type: 'error', message: mensagem })}
+            onOk={(mensagem) => setFeedback({ type: 'success', message: mensagem })}
+          />
+        ))}
+      </section>
     </div>
   )
 }

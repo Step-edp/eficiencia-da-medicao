@@ -11271,6 +11271,19 @@ input[type='file'] {
   display: block;
 }
 
+.treinamento-bloco {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 18px;
+  border: 1px solid rgba(24, 216, 240, 0.22);
+  background: rgba(5, 26, 44, 0.45);
+}
+
+.treinamento-bloco > h3 {
+  margin: 0;
+}
+
 .treinamento-historico {
   display: grid;
   gap: 12px;
