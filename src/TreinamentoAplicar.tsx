@@ -1097,7 +1097,7 @@ export function TreinamentoAplicar({
         />
       ) : null}
 
-      {podeAplicar && aba === 'nova' ? (
+      {podeAplicar && !editando && aba === 'nova' ? (
         <section className="treinamento-bloco">
           <h3>Nova turma</h3>
           <p className="field-hint">Marque o dia e o horário da próxima aplicação deste treinamento.</p>
@@ -1184,7 +1184,7 @@ export function TreinamentoAplicar({
         </section>
       ) : null}
 
-      {podeAplicar && aba === 'historico' ? (
+      {podeAplicar && !editando && aba === 'historico' ? (
         <section className="treinamento-historico treinamento-bloco">
           <h3>Histórico de alterações</h3>
           {historico.length === 0 ? <p className="entrada-panel-empty">Nenhuma alteração registrada.</p> : null}
@@ -1235,7 +1235,7 @@ export function TreinamentoAplicar({
         />
       ) : null}
 
-      {aba === 'turmas' || !podeAplicar ? (
+      {(aba === 'turmas' && !editando) || !podeAplicar ? (
       <section className="treinamento-bloco">
         <h3>Turmas</h3>
         {loading ? <p className="entrada-panel-empty">Carregando turmas...</p> : null}
