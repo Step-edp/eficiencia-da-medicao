@@ -1037,6 +1037,7 @@ export function TreinamentoAplicar({
         </div>
       ) : null}
 
+      {!editando && !aba ? (
       <article className="treinamento-poster-destaque">
         {atual.coverPhoto ? (
           <img className="treinamento-poster-capa" src={atual.coverPhoto} alt="" />
@@ -1085,6 +1086,7 @@ export function TreinamentoAplicar({
           })()}
         </div>
       </article>
+      ) : null}
 
       {editando && podeAplicar ? (
         <FormularioEdicao
