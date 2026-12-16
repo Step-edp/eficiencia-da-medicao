@@ -88,6 +88,30 @@ function normalizeSerial(value: string) {
   return value.trim().replace(/\s+/g, '')
 }
 
+function formatRegisteredAt(value: string) {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return value
+  return date.toLocaleString('pt-BR')
+}
+
+function mapStoredScan(item: {
+  id: string
+  serial: string
+  material: string
+  description: string
+  matched: boolean
+  registeredAt: string
+}): SerializedItem {
+  return {
+    id: item.id,
+    serial: item.serial,
+    material: item.material,
+    description: item.description,
+    matched: item.matched,
+    registeredAt: formatRegisteredAt(item.registeredAt),
+  }
+}
+
 function InventarioTrailIcon({ step }: { step: string }) {
   const symbol =
     step === 'IQ09' ? '1' : step === 'Serializar' ? '2' : step === 'Resultado' ? '3' : '•'
@@ -161,20 +185,11 @@ export function InventarioPanel({
   } | null>(null)
   const scanInputRef = useRef<HTMLInputElement | null>(null)
   const iq09FileInputRef = useRef<HTMLInputElement | null>(null)
+  const savingSerialsRef = useRef(new Set<string>())
 
   const openMonth =
     months.find((month) => monthTitle(month) === openMonthTitle) ?? null
-
-  const iq09BySerial = useMemo(() => {
-    const map = new Map<string, Iq09Row>()
-    for (const row of iq09Rows) {
-      const serial = normalizeSerial(row['Nº de série'] || '')
-      if (serial && !map.has(serial)) {
-        map.set(serial, row)
-      }
-    }
-    return map
-  }, [iq09Rows])
+  const recentSavedIdsRef = useRef(new Set<string>())
 
   // Ao trocar de mês, reinicia a trilha e carrega export salvo.
   useEffect(() => {
@@ -188,6 +203,7 @@ export function InventarioPanel({
     setScanValue('')
     setLastScannedSerial(null)
     setSerializedItems([])
+    recentSavedIdsRef.current.clear()
 
     if (!openMonthTitle) return
     const month = months.find((item) => monthTitle(item) === openMonthTitle)
@@ -196,22 +212,29 @@ export function InventarioPanel({
     let cancelled = false
     setLoadingExport(true)
 
-    void api
-      .getIq09Export(month.key)
-      .then((result) => {
+    void Promise.all([
+      api.getIq09Export(month.key).catch(() => null),
+      api.listInventarioScans(month.key).catch(() => ({ monthKey: month.key, items: [] })),
+    ])
+      .then(([result, scans]) => {
         if (cancelled) return
-        const rows = result.rows ?? []
+        const rows = result?.rows ?? []
         const columns =
-          result.columns?.length > 0 ? result.columns : [...IQ09_COLUMNS]
+          result?.columns && result.columns.length > 0 ? result.columns : [...IQ09_COLUMNS]
+        const items = (scans.items ?? []).map(mapStoredScan)
+        const incomingIds = new Set(items.map((item) => item.id))
         setIq09Columns(columns)
         setIq09Rows(rows)
-        if (rows.length > 0) {
-          setCompletedStepKeys(['IQ09'])
-        }
-      })
-      .catch(() => {
-        if (cancelled) return
-        setIq09Rows([])
+        setSerializedItems((current) => {
+          const pending = current.filter(
+            (item) => recentSavedIdsRef.current.has(item.id) && !incomingIds.has(item.id),
+          )
+          return [...pending, ...items]
+        })
+        const completed: InventarioTrailStepKey[] = []
+        if (rows.length > 0) completed.push('IQ09')
+        if (items.length > 0) completed.push('Serializar')
+        setCompletedStepKeys(completed)
       })
       .finally(() => {
         if (!cancelled) setLoadingExport(false)
@@ -221,6 +244,45 @@ export function InventarioPanel({
       cancelled = true
     }
   }, [openMonthTitle, months])
+
+  useEffect(() => {
+    if (!openMonth) return
+    let cancelled = false
+
+    const refresh = () => {
+      void api
+        .listInventarioScans(openMonth.key)
+        .then((result) => {
+          if (cancelled) return
+          const items = (result.items ?? []).map(mapStoredScan)
+          const incomingIds = new Set(items.map((item) => item.id))
+          for (const id of recentSavedIdsRef.current) {
+            if (incomingIds.has(id)) recentSavedIdsRef.current.delete(id)
+          }
+          setSerializedItems((current) => {
+            const pending = current.filter(
+              (item) => recentSavedIdsRef.current.has(item.id) && !incomingIds.has(item.id),
+            )
+            return [...pending, ...items]
+          })
+          if (items.length > 0) {
+            setCompletedStepKeys((keys) =>
+              keys.includes('Serializar') ? keys : [...keys, 'Serializar'],
+            )
+          }
+        })
+        .catch(() => {
+          // Mantém a lista atual se a atualização falhar.
+        })
+    }
+
+    refresh()
+    const timer = window.setInterval(refresh, 2000)
+    return () => {
+      cancelled = true
+      window.clearInterval(timer)
+    }
+  }, [openMonth])
 
   useEffect(() => {
     if (activeTrailStep !== 'Serializar' || readOnly) return
@@ -362,8 +424,9 @@ export function InventarioPanel({
     }
   }
 
-  const registerSerial = (rawValue: string) => {
+  const registerSerial = async (rawValue: string) => {
     const serial = normalizeSerial(rawValue)
+    if (!openMonth) return false
     if (!serial) {
       setFeedback({
         type: 'error',
@@ -372,10 +435,11 @@ export function InventarioPanel({
       return false
     }
 
+    const serialKey = serial.toLowerCase()
     const alreadyRegistered = serializedItems.some(
-      (item) => item.serial.toLowerCase() === serial.toLowerCase(),
+      (item) => item.serial.toLowerCase() === serialKey,
     )
-    if (alreadyRegistered) {
+    if (alreadyRegistered || savingSerialsRef.current.has(serialKey)) {
       setLastScannedSerial(serial)
       setFeedback({
         type: 'error',
@@ -384,49 +448,70 @@ export function InventarioPanel({
       return false
     }
 
-    const match = iq09BySerial.get(serial) ?? iq09BySerial.get(serial.toUpperCase())
-    const matchedRow =
-      match ??
-      [...iq09BySerial.entries()].find(
-        ([key]) => key.toLowerCase() === serial.toLowerCase(),
-      )?.[1]
-
-    const item: SerializedItem = {
-      id: `${serial}-${Date.now()}`,
-      serial,
-      material: matchedRow?.Material || '',
-      description: matchedRow?.['Texto breve material'] || '',
-      matched: Boolean(matchedRow),
-      registeredAt: new Date().toLocaleString('pt-BR'),
+    savingSerialsRef.current.add(serialKey)
+    try {
+      const result = await api.createInventarioScan({
+        monthKey: openMonth.key,
+        serial,
+      })
+      const item = mapStoredScan(result.item)
+      recentSavedIdsRef.current.add(item.id)
+      setSerializedItems((current) => [
+        item,
+        ...current.filter((entry) => entry.serial.toLowerCase() !== serialKey),
+      ])
+      setLastScannedSerial(item.serial)
+      completeStep('Serializar')
+      setFeedback(null)
+      return true
+    } catch (error) {
+      setFeedback({
+        type: 'error',
+        message:
+          error instanceof ApiError
+            ? error.message
+            : 'Não foi possível salvar a série.',
+      })
+      return false
+    } finally {
+      savingSerialsRef.current.delete(serialKey)
     }
-
-    setSerializedItems((current) => [item, ...current])
-    setLastScannedSerial(serial)
-    completeStep('Serializar')
-    setFeedback(null)
-    return true
   }
 
   const handleScanSubmit = (event: FormEvent) => {
     event.preventDefault()
     if (readOnly) return
-    const registered = registerSerial(scanValue)
-    if (registered) {
-      setScanValue('')
-      scanInputRef.current?.focus()
-    }
+    void registerSerial(scanValue).then((registered) => {
+      if (registered) {
+        setScanValue('')
+        scanInputRef.current?.focus()
+      }
+    })
   }
 
   const handleRemoveSerialized = (id: string) => {
     if (readOnly) return
-    setSerializedItems((current) => {
-      const next = current.filter((item) => item.id !== id)
-      if (next.length === 0) {
-        setCompletedStepKeys((keys) => keys.filter((key) => key !== 'Serializar'))
-        setLastScannedSerial(null)
-      }
-      return next
-    })
+    void api
+      .deleteInventarioScan(id)
+      .then(() => {
+        setSerializedItems((current) => {
+          const next = current.filter((item) => item.id !== id)
+          if (next.length === 0) {
+            setCompletedStepKeys((keys) => keys.filter((key) => key !== 'Serializar'))
+            setLastScannedSerial(null)
+          }
+          return next
+        })
+      })
+      .catch((error) => {
+        setFeedback({
+          type: 'error',
+          message:
+            error instanceof ApiError
+              ? error.message
+              : 'Não foi possível remover a série.',
+        })
+      })
   }
 
   if (openMonth) {

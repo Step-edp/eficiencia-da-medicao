@@ -54,6 +54,11 @@ import {
 import { iniciarConsultaEscalaFaturamento } from './faturamento-escala-mail.js'
 import { getIq09Export, runIq09Script, uploadIq09Spreadsheet } from './routes/inventario-iq09.js'
 import {
+  createInventarioScan,
+  deleteInventarioScan,
+  listInventarioScans,
+} from './routes/inventario-scans.js'
+import {
   ratmLaudoRoutes,
   createRatmLaudos,
   getRatmLaudo,
@@ -474,6 +479,19 @@ async function start() {
     requireAuth,
     rejectLabMedicaoViewOnlyMutations,
     uploadIq09Spreadsheet,
+  )
+  app.get('/api/inventario/scans/:monthKey', requireAuth, listInventarioScans)
+  app.post(
+    '/api/inventario/scans',
+    requireAuth,
+    rejectLabMedicaoViewOnlyMutations,
+    createInventarioScan,
+  )
+  app.delete(
+    '/api/inventario/scans/:id',
+    requireAuth,
+    rejectLabMedicaoViewOnlyMutations,
+    deleteInventarioScan,
   )
 
   app.get('/api/ratm-laudos', ...wrap(ratmLaudoRoutes.list))

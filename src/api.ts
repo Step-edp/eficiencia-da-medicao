@@ -2147,6 +2147,37 @@ export const api = {
       sourceFile: string
       updatedAt: string | null
     }>(`/api/inventario/iq09/${encodeURIComponent(monthKey)}`),
+  listInventarioScans: (monthKey: string) =>
+    request<{
+      monthKey: string
+      items: Array<{
+        id: string
+        serial: string
+        material: string
+        description: string
+        matched: boolean
+        registeredAt: string
+      }>
+    }>(`/api/inventario/scans/${encodeURIComponent(monthKey)}`),
+  createInventarioScan: (payload: { monthKey: string; serial: string }) =>
+    request<{
+      item: {
+        id: string
+        serial: string
+        material: string
+        description: string
+        matched: boolean
+        registeredAt: string
+      }
+    }>('/api/inventario/scans', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  deleteInventarioScan: (id: string) =>
+    request<{ ok: boolean; id: string }>(
+      `/api/inventario/scans/${encodeURIComponent(id)}`,
+      { method: 'DELETE' },
+    ),
   deleteRatmAssayDraft: (meter: string) =>
     request<{ ok: true }>(`/api/ratm-assay-drafts?meter=${encodeURIComponent(meter)}`, {
       method: 'DELETE',

@@ -38,6 +38,7 @@ export type AuditEntityType =
   | 'treinamento'
   | 'standard_certificate'
   | 'iq09_run'
+  | 'inventario_scan'
   | 'consolidacao_carga_cliente'
   | 'grandes_clientes'
   | 'document_template'

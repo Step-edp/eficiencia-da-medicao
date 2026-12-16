@@ -2123,4 +2123,21 @@ async function corrigirCertificadosVm100800() {
         OR btrim(a.identificacao_laudo_base) !~ '^VM[0-9]+_[0-9]{4}/[0-9]+$'
       )
   `)
+
+  await query(`
+    CREATE TABLE IF NOT EXISTS inventario_scans (
+      id TEXT PRIMARY KEY,
+      month_key TEXT NOT NULL,
+      serial TEXT NOT NULL,
+      material TEXT NOT NULL DEFAULT '',
+      description TEXT NOT NULL DEFAULT '',
+      matched BOOLEAN NOT NULL DEFAULT FALSE,
+      created_by_user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+      registered_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `)
+  await query(`
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_inventario_scans_month_serial
+      ON inventario_scans (month_key, lower(serial))
+  `)
 }
