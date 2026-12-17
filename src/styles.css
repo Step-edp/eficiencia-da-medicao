@@ -1650,13 +1650,6 @@ button {
   line-height: 1.4;
 }
 
-.inventario-serializar-hint {
-  margin: 0;
-  color: rgba(226, 232, 240, 0.68);
-  font-size: 0.9rem;
-  line-height: 1.4;
-}
-
 .inventario-serial-ultimo {
   display: grid;
   justify-items: center;

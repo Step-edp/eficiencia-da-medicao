@@ -795,10 +795,6 @@ export function InventarioPanel({
                     Registrar
                   </button>
                 </div>
-                <p className="inventario-serializar-hint inventario-serial-desktop-only">
-                  No celular, toque em Escanear com a câmera e aponte para o código. O
-                  leitor USB continua funcionando como teclado: o Enter registra sozinho.
-                </p>
               </form>
 
               {serializedItems[0]?.serial ? (
