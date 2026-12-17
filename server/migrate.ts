@@ -2140,33 +2140,4 @@ async function corrigirCertificadosVm100800() {
     CREATE UNIQUE INDEX IF NOT EXISTS idx_inventario_scans_month_serial
       ON inventario_scans (month_key, lower(serial))
   `)
-
-  const testInventoryMonths = ['2026-01', '2026-07']
-  const testScanCounts = await query<{ month_key: string; total: string }>(
-    `SELECT month_key, count(*)::text AS total
-     FROM inventario_scans
-     WHERE month_key = ANY($1::text[])
-     GROUP BY month_key`,
-    [testInventoryMonths],
-  )
-  const monthsWithScans = new Set(
-    testScanCounts.rows.filter((row) => Number(row.total) > 0).map((row) => row.month_key),
-  )
-  const monthsToRemove = testInventoryMonths.filter((monthKey) => !monthsWithScans.has(monthKey))
-  if (monthsWithScans.size > 0) {
-    console.log(
-      `Inventário de teste mantido porque há serialização: ${[...monthsWithScans].join(', ')}.`,
-    )
-  }
-  if (monthsToRemove.length > 0) {
-    const removed = await query<{ month_key: string }>(
-      `DELETE FROM iq09_exports
-       WHERE month_key = ANY($1::text[])
-       RETURNING month_key`,
-      [monthsToRemove],
-    )
-    console.log(
-      `Inventários de teste removidos: ${removed.rows.map((row) => row.month_key).join(', ') || 'nenhum'}.`,
-    )
-  }
 }
