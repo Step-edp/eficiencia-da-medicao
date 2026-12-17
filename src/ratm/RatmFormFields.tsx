@@ -1720,7 +1720,7 @@ export function RatmFormFields({ index, total, data, onChange, onScan }: RatmFor
           legend="Registrador"
           name={`recorder-${index}`}
           value={data.recorder}
-          options={['Aprovado', 'Reprovado']}
+          options={['Aprovado', 'Reprovado', 'Não aplicável']}
           onChange={(value) => onChange({ recorder: value })}
         />
 
