@@ -681,7 +681,8 @@ export function InventarioPanel({
 
               {serializedItems[0]?.serial ? (
                 <p className="inventario-serial-ultimo" aria-live="polite">
-                  {serializedItems[0].serial}
+                  <span>Último número serializado</span>
+                  <strong>{serializedItems[0].serial}</strong>
                 </p>
               ) : null}
 
