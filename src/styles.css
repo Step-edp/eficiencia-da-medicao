@@ -1505,9 +1505,12 @@ button {
   font-weight: 700;
 }
 
-.inventario-iq09-table-wrap {
-  overflow-x: auto;
+.entrada-table-wrap.inventario-iq09-table-wrap {
+  max-height: none;
   max-width: 100%;
+  overflow-x: auto;
+  overflow-y: visible;
+  scrollbar-gutter: auto;
 }
 
 .inventario-iq09-table {
