@@ -1463,10 +1463,41 @@ button {
   gap: 1rem;
 }
 
+.inventario-iq09-quando-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
 .inventario-iq09-quando {
   margin: 0;
   color: rgba(226, 232, 240, 0.82);
   font-size: 0.98rem;
+}
+
+.inventario-iq09-download {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 auto;
+  border-radius: 12px;
+  border: 1px solid rgba(24, 216, 240, 0.35);
+  background: rgba(5, 26, 44, 0.55);
+  color: #7dffb2;
+  cursor: pointer;
+}
+
+.inventario-iq09-download svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.inventario-iq09-download:hover,
+.inventario-iq09-download:focus-visible {
+  border-color: rgba(125, 255, 178, 0.7);
+  color: #b8ffd4;
 }
 
 .inventario-iq09-quando strong {

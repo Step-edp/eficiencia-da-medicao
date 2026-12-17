@@ -647,20 +647,58 @@ export function InventarioPanel({
               </div>
 
               {iq09UpdatedAt && iq09Rows.length > 0 ? (
-                <p className="inventario-iq09-quando">
-                  {/[\\/]|extracao/i.test(iq09SourceFile)
-                    ? 'Extração feita em'
-                    : 'Planilha inserida em'}{' '}
-                  <strong>
-                    {new Date(iq09UpdatedAt).toLocaleString('pt-BR', {
-                      day: '2-digit',
-                      month: '2-digit',
-                      year: 'numeric',
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    })}
-                  </strong>
-                </p>
+                <div className="inventario-iq09-quando-row">
+                  <p className="inventario-iq09-quando">
+                    {/[\\/]|extracao/i.test(iq09SourceFile)
+                      ? 'Extração feita em'
+                      : 'Planilha inserida em'}{' '}
+                    <strong>
+                      {new Date(iq09UpdatedAt).toLocaleString('pt-BR', {
+                        day: '2-digit',
+                        month: '2-digit',
+                        year: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
+                    </strong>
+                  </p>
+                  <button
+                    type="button"
+                    className="inventario-iq09-download"
+                    aria-label="Baixar planilha IQ09"
+                    title="Baixar planilha"
+                    onClick={() => {
+                      if (!openMonth) return
+                      void api.downloadIq09Export(openMonth.key).catch((error) => {
+                        setFeedback({
+                          type: 'error',
+                          message:
+                            error instanceof ApiError
+                              ? error.message
+                              : 'Não foi possível baixar a planilha IQ09.',
+                        })
+                      })
+                    }}
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path
+                        d="M12 4v10m0 0 4-4m-4 4-4-4"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                      <path
+                        d="M5 18h14"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                      />
+                    </svg>
+                  </button>
+                </div>
               ) : null}
 
               <div className="entrada-table-wrap inventario-iq09-table-wrap">

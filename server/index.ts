@@ -52,7 +52,12 @@ import {
   listarEscalas,
 } from './routes/faturamento-cativos.js'
 import { iniciarConsultaEscalaFaturamento } from './faturamento-escala-mail.js'
-import { getIq09Export, runIq09Script, uploadIq09Spreadsheet } from './routes/inventario-iq09.js'
+import {
+  downloadIq09Export,
+  getIq09Export,
+  runIq09Script,
+  uploadIq09Spreadsheet,
+} from './routes/inventario-iq09.js'
 import {
   createInventarioScan,
   deleteInventarioScan,
@@ -467,6 +472,7 @@ async function start() {
   )
   app.delete('/api/memoria-massa/notas/:id', requireAuth, memoriaMassaNotasRoutes.remove)
 
+  app.get('/api/inventario/iq09/:monthKey/download', requireAuth, downloadIq09Export)
   app.get('/api/inventario/iq09/:monthKey', requireAuth, getIq09Export)
   app.post(
     '/api/inventario/iq09/run',

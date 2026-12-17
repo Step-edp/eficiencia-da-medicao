@@ -4,6 +4,7 @@ import { requireAuth } from '../auth.js'
 import { writeAuditLog } from '../audit.js'
 import { query } from '../db.js'
 import {
+  buildIq09Workbook,
   parseIq09ExportBuffer,
   parseIq09ExportFile,
   resolveIq09ExportPath,
@@ -132,6 +133,36 @@ export async function getIq09Export(req: Request, res: Response) {
     sourceFile: row.source_file ?? '',
     updatedAt: row.updated_at?.toISOString?.() ?? null,
   })
+}
+
+export async function downloadIq09Export(req: Request, res: Response) {
+  const monthKey =
+    typeof req.params.monthKey === 'string' ? req.params.monthKey.trim() : ''
+
+  if (!MONTH_KEY_RE.test(monthKey)) {
+    res.status(400).json({ error: 'Informe um mês válido no formato AAAA-MM.' })
+    return
+  }
+
+  const result = await query<Iq09ExportRow>(
+    `SELECT month_key, columns_json, rows_json, source_file, updated_at
+     FROM iq09_exports
+     WHERE month_key = $1`,
+    [monthKey],
+  )
+  const row = result.rows[0]
+  if (!row || !row.rows_json?.length) {
+    res.status(404).json({ error: 'Não há planilha IQ09 para baixar neste mês.' })
+    return
+  }
+
+  const buffer = buildIq09Workbook(row.columns_json ?? [], row.rows_json)
+  res.setHeader(
+    'Content-Type',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  )
+  res.setHeader('Content-Disposition', `attachment; filename="IQ09-${monthKey}.xlsx"`)
+  res.send(buffer)
 }
 
 export async function runIq09Script(req: Request, res: Response) {

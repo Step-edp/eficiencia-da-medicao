@@ -2139,6 +2139,31 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+  downloadIq09Export: async (monthKey: string) => {
+    const response = await fetch(
+      `/api/inventario/iq09/${encodeURIComponent(monthKey)}/download`,
+      { credentials: 'include' },
+    )
+    if (!response.ok) {
+      const payload = (await response.json().catch(() => ({}))) as { error?: string }
+      throw new ApiError(
+        response.status,
+        payload.error ?? 'Não foi possível baixar a planilha IQ09.',
+      )
+    }
+    const blob = await response.blob()
+    const disposition = response.headers.get('Content-Disposition')
+    const match = disposition?.match(/filename="([^"]+)"/)
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = match?.[1] ?? `IQ09-${monthKey}.xlsx`
+    link.rel = 'noopener'
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1500)
+  },
   getIq09Export: (monthKey: string) =>
     request<{
       monthKey: string

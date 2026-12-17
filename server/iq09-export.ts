@@ -161,6 +161,15 @@ export function parseIq09ExportBuffer(buffer: Buffer): {
   return { columns: [...IQ09_COLUMNS], rows }
 }
 
+export function buildIq09Workbook(columns: readonly string[], rows: Array<Record<string, string>>) {
+  const header = columns.length > 0 ? [...columns] : [...IQ09_COLUMNS]
+  const sheetRows = rows.map((row) => header.map((column) => row[column] ?? ''))
+  const sheet = XLSX.utils.aoa_to_sheet([header, ...sheetRows])
+  const workbook = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(workbook, sheet, 'IQ09')
+  return XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' }) as Buffer
+}
+
 export function parseIq09ExportFile(filePath: string): {
   columns: Iq09Column[]
   rows: Iq09Row[]
