@@ -80,7 +80,17 @@ function buildInventoryYears(reference = new Date(), yearCount = 2) {
   return groups
 }
 
+function officialInventory(year: number): InventoryMonth {
+  return {
+    key: `${year}-oficial`,
+    year,
+    monthIndex: -1,
+    monthLabel: 'Inventário oficial',
+  }
+}
+
 function monthTitle(month: InventoryMonth) {
+  if (month.key.endsWith('-oficial')) return `Inventário oficial de ${month.year}`
   return `${month.monthLabel} de ${month.year}`
 }
 
@@ -940,7 +950,9 @@ export function InventarioPanel({
 
   return (
     <div className="inventario-panel">
-      <p className="inventario-panel-hint">Selecione um mês para abrir o inventário.</p>
+      <p className="inventario-panel-hint">
+        Selecione um mês ou o inventário oficial do ano.
+      </p>
       {monthsByYear.map((group) => (
         <section key={group.year} className="inventario-year-block" aria-label={`Ano ${group.year}`}>
           <header className="inventario-year-header">
@@ -949,6 +961,13 @@ export function InventarioPanel({
               {group.months.length} {group.months.length === 1 ? 'mês' : 'meses'}
             </span>
           </header>
+          <button
+            type="button"
+            className="inventario-month-btn inventario-oficial-btn"
+            onClick={() => onMonthOpenChange?.(monthTitle(officialInventory(group.year)))}
+          >
+            Inventário oficial
+          </button>
           <div className="inventario-months" role="list">
             {group.months.map((month) => (
               <button

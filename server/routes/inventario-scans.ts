@@ -2,7 +2,7 @@ import type { Request, Response } from 'express'
 import { writeAuditLog } from '../audit.js'
 import { query } from '../db.js'
 
-const MONTH_KEY_RE = /^\d{4}-(0[1-9]|1[0-2])$/
+const MONTH_KEY_RE = /^\d{4}-(0[1-9]|1[0-2]|oficial)$/
 
 type ScanRow = {
   id: string

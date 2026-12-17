@@ -12,7 +12,7 @@ import {
   type Iq09Row,
 } from '../iq09-export.js'
 
-const MONTH_KEY_RE = /^\d{4}-(0[1-9]|1[0-2])$/
+const MONTH_KEY_RE = /^\d{4}-(0[1-9]|1[0-2]|oficial)$/
 const SCRIPT_TIMEOUT_MS = 120_000
 const MAX_IQ09_UPLOAD_BYTES = 40 * 1024 * 1024
 const IQ09_FILE_EXTENSIONS = new Set(['.xlsx', '.xls', '.xlsm', '.csv'])

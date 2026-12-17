@@ -1789,6 +1789,12 @@ button {
   color: rgba(226, 232, 240, 0.62);
 }
 
+.inventario-oficial-btn {
+  border-color: rgba(125, 255, 58, 0.45);
+  color: #d8ffc2;
+  font-weight: 700;
+}
+
 .inventario-months {
   display: grid;
   gap: 0.65rem;
