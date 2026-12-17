@@ -509,6 +509,35 @@ export function InventarioPanel({
       })
   }
 
+  const inventarioResultado = useMemo(() => {
+    const scanned = new Set(
+      serializedItems.map((item) => normalizeSerial(item.serial).toLowerCase()),
+    )
+    const seen = new Set<string>()
+    const faltando: Array<{ serial: string; material: string; description: string }> = []
+    const encontrados: Array<{ serial: string; material: string; description: string }> = []
+
+    for (const row of iq09Rows) {
+      const serial = normalizeSerial(row['Nº de série'] || '')
+      if (!serial) continue
+      const key = serial.toLowerCase()
+      if (seen.has(key)) continue
+      seen.add(key)
+      const entry = {
+        serial,
+        material: row.Material || '',
+        description: row['Texto breve material'] || '',
+      }
+      if (scanned.has(key)) encontrados.push(entry)
+      else faltando.push(entry)
+    }
+
+    const total = seen.size
+    const foundCount = encontrados.length
+    const percent = total === 0 ? 0 : Math.round((foundCount / total) * 100)
+    return { encontrados, faltando, total, foundCount, percent }
+  }, [iq09Rows, serializedItems])
+
   if (openMonth) {
     return (
       <div className="inventario-panel inventario-month-screen">
@@ -754,26 +783,86 @@ export function InventarioPanel({
               </div>
             </div>
           ) : (
-            <div className="entrada-table-wrap">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Item</th>
-                    <th>Descrição</th>
-                    <th>Quantidade</th>
-                    <th>Status</th>
-                    <th>Atualizado em</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td colSpan={5}>
-                      Nenhum registro de inventário cadastrado para{' '}
-                      {openMonth.monthLabel.toLowerCase()} de {openMonth.year}.
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
+            <div className="inventario-resultado">
+              {inventarioResultado.total === 0 ? (
+                <p className="inventario-resultado-vazio">
+                  Carregue o IQ09 para comparar os medidores encontrados e os que faltam.
+                </p>
+              ) : (
+                <>
+                  <div className="inventario-resultado-resumo">
+                    <strong>{inventarioResultado.percent}%</strong>
+                    <span>
+                      {inventarioResultado.foundCount} de {inventarioResultado.total} medidores
+                      encontrados
+                    </span>
+                  </div>
+
+                  <section className="inventario-resultado-bloco">
+                    <h3>Encontrados</h3>
+                    <div className="entrada-table-wrap">
+                      <table className="data-table">
+                        <thead>
+                          <tr>
+                            <th>Nº de série</th>
+                            <th>Material</th>
+                            <th>Descrição</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {inventarioResultado.encontrados.length === 0 ? (
+                            <tr>
+                              <td colSpan={3}>Nenhum medidor encontrado ainda.</td>
+                            </tr>
+                          ) : (
+                            inventarioResultado.encontrados.map((item) => (
+                              <tr key={item.serial}>
+                                <td>
+                                  <strong>{item.serial}</strong>
+                                </td>
+                                <td>{item.material || '—'}</td>
+                                <td>{item.description || '—'}</td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </section>
+
+                  <section className="inventario-resultado-bloco">
+                    <h3>Faltando</h3>
+                    <div className="entrada-table-wrap">
+                      <table className="data-table">
+                        <thead>
+                          <tr>
+                            <th>Nº de série</th>
+                            <th>Material</th>
+                            <th>Descrição</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {inventarioResultado.faltando.length === 0 ? (
+                            <tr>
+                              <td colSpan={3}>Nenhum medidor faltando.</td>
+                            </tr>
+                          ) : (
+                            inventarioResultado.faltando.map((item) => (
+                              <tr key={item.serial}>
+                                <td>
+                                  <strong>{item.serial}</strong>
+                                </td>
+                                <td>{item.material || '—'}</td>
+                                <td>{item.description || '—'}</td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </section>
+                </>
+              )}
             </div>
           )}
         </div>

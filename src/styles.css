@@ -1632,6 +1632,44 @@ button {
   letter-spacing: 0.02em;
 }
 
+.inventario-resultado {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.inventario-resultado-resumo {
+  display: grid;
+  justify-items: center;
+  gap: 0.2rem;
+  text-align: center;
+  color: #7dff3a;
+}
+
+.inventario-resultado-resumo strong {
+  font-size: 2.4rem;
+  line-height: 1;
+}
+
+.inventario-resultado-resumo span,
+.inventario-resultado-vazio {
+  margin: 0;
+  color: rgba(226, 232, 240, 0.78);
+}
+
+.inventario-resultado-bloco {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.inventario-resultado-bloco h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.inventario-resultado-bloco .entrada-table-wrap {
+  max-height: 22rem;
+}
+
 .inventario-serializar-summary {
   display: flex;
   flex-wrap: wrap;
