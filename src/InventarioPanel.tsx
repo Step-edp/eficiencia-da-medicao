@@ -555,10 +555,25 @@ export function InventarioPanel({
       else faltando.push(entry)
     }
 
+    const foraSeen = new Set<string>()
+    const fora: Array<{ serial: string; material: string; description: string }> = []
+    for (const item of serializedItems) {
+      const serial = normalizeSerial(item.serial)
+      if (!serial) continue
+      const key = serial.toLowerCase()
+      if (seen.has(key) || foraSeen.has(key)) continue
+      foraSeen.add(key)
+      fora.push({
+        serial,
+        material: item.material || '',
+        description: item.description || '',
+      })
+    }
+
     const total = seen.size
     const foundCount = encontrados.length
     const percent = total === 0 ? 0 : Math.round((foundCount / total) * 100)
-    return { encontrados, faltando, total, foundCount, percent }
+    return { encontrados, faltando, fora, total, foundCount, percent }
   }, [iq09Rows, serializedItems])
 
   if (openMonth) {
@@ -862,19 +877,21 @@ export function InventarioPanel({
             </div>
           ) : (
             <div className="inventario-resultado">
-              {inventarioResultado.total === 0 ? (
+              {inventarioResultado.total === 0 && inventarioResultado.fora.length === 0 ? (
                 <p className="inventario-resultado-vazio">
                   Carregue o IQ09 para comparar os medidores encontrados e os que faltam.
                 </p>
               ) : (
                 <>
-                  <div className="inventario-resultado-resumo">
-                    <strong>{inventarioResultado.percent}%</strong>
-                    <span>
-                      {inventarioResultado.foundCount} de {inventarioResultado.total} medidores
-                      encontrados
-                    </span>
-                  </div>
+                  {inventarioResultado.total > 0 ? (
+                    <div className="inventario-resultado-resumo">
+                      <strong>{inventarioResultado.percent}%</strong>
+                      <span>
+                        {inventarioResultado.foundCount} de {inventarioResultado.total} medidores
+                        encontrados
+                      </span>
+                    </div>
+                  ) : null}
 
                   <section className="inventario-resultado-bloco">
                     <h3>Encontrados</h3>
@@ -926,6 +943,38 @@ export function InventarioPanel({
                             </tr>
                           ) : (
                             inventarioResultado.faltando.map((item) => (
+                              <tr key={item.serial}>
+                                <td>
+                                  <strong>{item.serial}</strong>
+                                </td>
+                                <td>{item.material || '—'}</td>
+                                <td>{item.description || '—'}</td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </section>
+
+                  <section className="inventario-resultado-bloco">
+                    <h3>Fora do IQ09 ({inventarioResultado.fora.length})</h3>
+                    <div className="entrada-table-wrap">
+                      <table className="data-table">
+                        <thead>
+                          <tr>
+                            <th>Nº de série</th>
+                            <th>Material</th>
+                            <th>Descrição</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {inventarioResultado.fora.length === 0 ? (
+                            <tr>
+                              <td colSpan={3}>Nenhum medidor fora do IQ09.</td>
+                            </tr>
+                          ) : (
+                            inventarioResultado.fora.map((item) => (
                               <tr key={item.serial}>
                                 <td>
                                   <strong>{item.serial}</strong>
