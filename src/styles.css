@@ -1463,6 +1463,17 @@ button {
   gap: 1rem;
 }
 
+.inventario-iq09-quando {
+  margin: 0;
+  color: rgba(226, 232, 240, 0.82);
+  font-size: 0.98rem;
+}
+
+.inventario-iq09-quando strong {
+  color: #e8fff0;
+  font-weight: 700;
+}
+
 .inventario-iq09-table-wrap {
   overflow-x: auto;
   max-width: 100%;

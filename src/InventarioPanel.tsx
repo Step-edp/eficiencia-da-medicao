@@ -176,6 +176,8 @@ export function InventarioPanel({
   const [loadingExport, setLoadingExport] = useState(false)
   const [iq09Columns, setIq09Columns] = useState<string[]>([...IQ09_COLUMNS])
   const [iq09Rows, setIq09Rows] = useState<Iq09Row[]>([])
+  const [iq09UpdatedAt, setIq09UpdatedAt] = useState<string | null>(null)
+  const [iq09SourceFile, setIq09SourceFile] = useState('')
   const [scanValue, setScanValue] = useState('')
   const [serializedItems, setSerializedItems] = useState<SerializedItem[]>([])
   const [feedback, setFeedback] = useState<{
@@ -199,6 +201,8 @@ export function InventarioPanel({
     setUploadingIq09(false)
     setIq09Columns([...IQ09_COLUMNS])
     setIq09Rows([])
+    setIq09UpdatedAt(null)
+    setIq09SourceFile('')
     setScanValue('')
     setSerializedItems([])
     recentSavedIdsRef.current.clear()
@@ -223,6 +227,8 @@ export function InventarioPanel({
         const incomingIds = new Set(items.map((item) => item.id))
         setIq09Columns(columns)
         setIq09Rows(rows)
+        setIq09UpdatedAt(result?.updatedAt ?? null)
+        setIq09SourceFile(result?.sourceFile ?? '')
         setSerializedItems((current) => {
           const pending = current.filter(
             (item) => recentSavedIdsRef.current.has(item.id) && !incomingIds.has(item.id),
@@ -340,11 +346,18 @@ export function InventarioPanel({
     columns?: string[]
     rows?: Array<Record<string, string>>
     message?: string
+    updatedAt?: string | null
+    sourceFile?: string
+    mode?: string
   }) => {
     const columns = result.columns?.length ? result.columns : [...IQ09_COLUMNS]
     const rows = result.rows ?? []
     setIq09Columns(columns)
     setIq09Rows(rows)
+    setIq09UpdatedAt(result.updatedAt ?? new Date().toISOString())
+    setIq09SourceFile(
+      result.sourceFile || (result.mode === 'executed' ? 'extracao' : 'planilha'),
+    )
     completeStep('IQ09')
     setFeedback({
       type: 'success',
@@ -632,6 +645,23 @@ export function InventarioPanel({
                   </button>
                 </div>
               </div>
+
+              {iq09UpdatedAt && iq09Rows.length > 0 ? (
+                <p className="inventario-iq09-quando">
+                  {/[\\/]|extracao/i.test(iq09SourceFile)
+                    ? 'Extração feita em'
+                    : 'Planilha inserida em'}{' '}
+                  <strong>
+                    {new Date(iq09UpdatedAt).toLocaleString('pt-BR', {
+                      day: '2-digit',
+                      month: '2-digit',
+                      year: 'numeric',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
+                  </strong>
+                </p>
+              ) : null}
 
               <div className="entrada-table-wrap inventario-iq09-table-wrap">
                 <table className="data-table inventario-iq09-table">
