@@ -64,6 +64,10 @@ import {
   listInventarioScans,
 } from './routes/inventario-scans.js'
 import {
+  getInventarioDashboard,
+  searchInventarioMedidor,
+} from './routes/inventario-consulta.js'
+import {
   ratmLaudoRoutes,
   createRatmLaudos,
   getRatmLaudo,
@@ -472,6 +476,8 @@ async function start() {
   )
   app.delete('/api/memoria-massa/notas/:id', requireAuth, memoriaMassaNotasRoutes.remove)
 
+  app.get('/api/inventario/medidor', requireAuth, searchInventarioMedidor)
+  app.get('/api/inventario/dashboard', requireAuth, getInventarioDashboard)
   app.get('/api/inventario/iq09/:monthKey/download', requireAuth, downloadIq09Export)
   app.get('/api/inventario/iq09/:monthKey', requireAuth, getIq09Export)
   app.post(

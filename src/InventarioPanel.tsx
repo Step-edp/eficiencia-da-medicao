@@ -89,9 +89,67 @@ function officialInventory(year: number): InventoryMonth {
   }
 }
 
+const MONTH_LABELS = buildYearMonths(2026).map((month) => month.monthLabel)
+
+function inventoryFromKey(monthKey: string): InventoryMonth | null {
+  const official = monthKey.match(/^(\d{4})-oficial$/)
+  if (official) return officialInventory(Number(official[1]))
+  const monthly = monthKey.match(/^(\d{4})-(0[1-9]|1[0-2])$/)
+  if (!monthly) return null
+  const year = Number(monthly[1])
+  const monthIndex = Number(monthly[2]) - 1
+  return {
+    key: monthKey,
+    year,
+    monthIndex,
+    monthLabel: MONTH_LABELS[monthIndex] ?? '',
+  }
+}
+
+function inventoryFromTitle(title: string): InventoryMonth | null {
+  const official = title.match(/^Inventário oficial de (\d{4})$/)
+  if (official) return officialInventory(Number(official[1]))
+  const monthly = title.match(/^(.+) de (\d{4})$/)
+  if (!monthly) return null
+  const monthIndex = MONTH_LABELS.findIndex(
+    (label) => label.localeCompare(monthly[1], 'pt-BR', { sensitivity: 'accent' }) === 0,
+  )
+  if (monthIndex < 0) return null
+  const year = Number(monthly[2])
+  return {
+    key: `${year}-${String(monthIndex + 1).padStart(2, '0')}`,
+    year,
+    monthIndex,
+    monthLabel: MONTH_LABELS[monthIndex],
+  }
+}
+
 function monthTitle(month: InventoryMonth) {
   if (month.key.endsWith('-oficial')) return `Inventário oficial de ${month.year}`
   return `${month.monthLabel} de ${month.year}`
+}
+
+type MedidorHit = {
+  monthKey: string
+  inIq09: boolean
+  serialized: boolean
+  material: string
+  description: string
+  registeredAt: string | null
+}
+
+type DashItem = {
+  monthKey: string
+  total: number
+  found: number
+  fora: number
+  percent: number | null
+}
+
+function medidorStatus(item: MedidorHit) {
+  if (item.inIq09 && item.serialized) return 'Na IQ09 e serializado'
+  if (item.inIq09) return 'Na IQ09, sem serializar'
+  return 'Serializado fora da IQ09'
 }
 
 function normalizeSerial(value: string) {
@@ -175,10 +233,6 @@ export function InventarioPanel({
   readOnly = false,
 }: InventarioPanelProps) {
   const monthsByYear = useMemo(() => buildInventoryYears(), [])
-  const months = useMemo(
-    () => monthsByYear.flatMap((group) => group.months),
-    [monthsByYear],
-  )
   const [activeTrailStep, setActiveTrailStep] = useState<InventarioTrailStepKey>('IQ09')
   const [completedStepKeys, setCompletedStepKeys] = useState<InventarioTrailStepKey[]>([])
   const [runningIq09, setRunningIq09] = useState(false)
@@ -194,12 +248,21 @@ export function InventarioPanel({
     type: 'success' | 'error'
     message: string
   } | null>(null)
+  const [meterQuery, setMeterQuery] = useState('')
+  const [searchingMeter, setSearchingMeter] = useState(false)
+  const [meterHits, setMeterHits] = useState<MedidorHit[] | null>(null)
+  const [searchedSerial, setSearchedSerial] = useState('')
+  const [meterSearchError, setMeterSearchError] = useState('')
+  const [showDash, setShowDash] = useState(false)
+  const [dashLoading, setDashLoading] = useState(false)
+  const [dashError, setDashError] = useState('')
+  const [dashMonths, setDashMonths] = useState<DashItem[]>([])
+  const [dashOfficial, setDashOfficial] = useState<DashItem[]>([])
   const scanInputRef = useRef<HTMLInputElement | null>(null)
   const iq09FileInputRef = useRef<HTMLInputElement | null>(null)
   const savingSerialsRef = useRef(new Set<string>())
 
-  const openMonth =
-    months.find((month) => monthTitle(month) === openMonthTitle) ?? null
+  const openMonth = openMonthTitle ? inventoryFromTitle(openMonthTitle) : null
   const recentSavedIdsRef = useRef(new Set<string>())
 
   // Ao trocar de mês, reinicia a trilha e carrega export salvo.
@@ -218,7 +281,7 @@ export function InventarioPanel({
     recentSavedIdsRef.current.clear()
 
     if (!openMonthTitle) return
-    const month = months.find((item) => monthTitle(item) === openMonthTitle)
+    const month = inventoryFromTitle(openMonthTitle)
     if (!month) return
 
     let cancelled = false
@@ -257,15 +320,72 @@ export function InventarioPanel({
     return () => {
       cancelled = true
     }
-  }, [openMonthTitle, months])
+  }, [openMonthTitle])
 
   useEffect(() => {
-    if (!openMonth) return
+    if (!showDash) return
+    let cancelled = false
+    setDashLoading(true)
+    setDashError('')
+    void api
+      .getInventarioDashboard()
+      .then((result) => {
+        if (cancelled) return
+        setDashMonths(result.months)
+        setDashOfficial(result.official)
+      })
+      .catch((error) => {
+        if (cancelled) return
+        setDashError(
+          error instanceof ApiError
+            ? error.message
+            : 'Não foi possível carregar o painel do inventário.',
+        )
+      })
+      .finally(() => {
+        if (!cancelled) setDashLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [showDash])
+
+  const handleMeterSearch = (event: FormEvent) => {
+    event.preventDefault()
+    const serial = normalizeSerial(meterQuery)
+    if (!serial) {
+      setMeterSearchError('Informe o número de série do medidor.')
+      setMeterHits(null)
+      return
+    }
+    setSearchingMeter(true)
+    setMeterSearchError('')
+    void api
+      .searchInventarioMedidor(serial)
+      .then((result) => {
+        setSearchedSerial(result.serial)
+        setMeterHits(result.items)
+      })
+      .catch((error) => {
+        setMeterHits(null)
+        setMeterSearchError(
+          error instanceof ApiError
+            ? error.message
+            : 'Não foi possível pesquisar o medidor.',
+        )
+      })
+      .finally(() => setSearchingMeter(false))
+  }
+
+  const openMonthKey = openMonth?.key ?? null
+
+  useEffect(() => {
+    if (!openMonthKey) return
     let cancelled = false
 
     const refresh = () => {
       void api
-        .listInventarioScans(openMonth.key)
+        .listInventarioScans(openMonthKey)
         .then((result) => {
           if (cancelled) return
           const items = (result.items ?? []).map(mapStoredScan)
@@ -296,7 +416,7 @@ export function InventarioPanel({
       cancelled = true
       window.clearInterval(timer)
     }
-  }, [openMonth])
+  }, [openMonthKey])
 
   useEffect(() => {
     if (activeTrailStep !== 'Serializar' || readOnly) return
@@ -993,8 +1113,161 @@ export function InventarioPanel({
     )
   }
 
+  const dashMonthsByYear = new Map<number, DashItem[]>()
+  for (const item of dashMonths) {
+    const year = Number(item.monthKey.slice(0, 4))
+    const list = dashMonthsByYear.get(year) ?? []
+    list.push(item)
+    dashMonthsByYear.set(year, list)
+  }
+
   return (
     <div className="inventario-panel">
+      <div className="inventario-tools">
+        <form className="inventario-meter-search" onSubmit={handleMeterSearch}>
+          <input
+            type="text"
+            inputMode="numeric"
+            autoComplete="off"
+            spellCheck={false}
+            aria-label="Pesquisar medidor"
+            placeholder="Pesquisar medidor pelo nº de série"
+            value={meterQuery}
+            onChange={(event) => setMeterQuery(event.target.value)}
+          />
+          <button type="submit" className="primary-button" disabled={searchingMeter}>
+            {searchingMeter ? 'Pesquisando…' : 'Pesquisar'}
+          </button>
+        </form>
+        <button
+          type="button"
+          className={`inventario-dash-toggle${showDash ? ' is-active' : ''}`}
+          aria-pressed={showDash}
+          onClick={() => setShowDash((current) => !current)}
+        >
+          Dash
+        </button>
+      </div>
+
+      {meterSearchError ? (
+        <p className="inventario-meter-error">{meterSearchError}</p>
+      ) : null}
+
+      {meterHits ? (
+        <section className="inventario-meter-results" aria-label="Inventários do medidor">
+          <h3>
+            {searchedSerial} · {meterHits.length}{' '}
+            {meterHits.length === 1 ? 'inventário' : 'inventários'}
+          </h3>
+          {meterHits.length === 0 ? (
+            <p>Esse medidor não apareceu em nenhum inventário.</p>
+          ) : (
+            <ul>
+              {meterHits.map((item) => {
+                const month = inventoryFromKey(item.monthKey)
+                const label = month ? monthTitle(month) : item.monthKey
+                return (
+                  <li key={item.monthKey}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (month) onMonthOpenChange?.(monthTitle(month))
+                      }}
+                    >
+                      <strong>{label}</strong>
+                      <span>{medidorStatus(item)}</span>
+                      {item.material || item.description ? (
+                        <small>
+                          {[item.material, item.description].filter(Boolean).join(' · ')}
+                        </small>
+                      ) : null}
+                      {item.registeredAt ? (
+                        <small>Serializado em {formatRegisteredAt(item.registeredAt)}</small>
+                      ) : null}
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </section>
+      ) : null}
+
+      {showDash ? (
+        <div className="inventario-dash">
+          {dashLoading ? <p className="inventario-panel-hint">Carregando o painel…</p> : null}
+          {dashError ? <p className="inventario-meter-error">{dashError}</p> : null}
+          {!dashLoading && !dashError ? (
+            <>
+              <section className="inventario-dash-block" aria-label="Resultado mês a mês">
+                <h3>Mês a mês</h3>
+                {dashMonths.length === 0 ? (
+                  <p>Nenhum inventário mensal com dados ainda.</p>
+                ) : (
+                  [...dashMonthsByYear.entries()].map(([year, items]) => (
+                    <section key={year} className="inventario-year-block">
+                      <header className="inventario-year-header">
+                        <h3>{year}</h3>
+                      </header>
+                      {items.map((item) => {
+                        const month = inventoryFromKey(item.monthKey)
+                        return (
+                          <div key={item.monthKey} className="inventario-dash-row">
+                            <span>{month?.monthLabel ?? item.monthKey}</span>
+                            <div className="inventario-dash-track" aria-hidden="true">
+                              <div style={{ width: `${item.percent ?? 0}%` }} />
+                            </div>
+                            <strong>{item.percent === null ? '—' : `${item.percent}%`}</strong>
+                            <small>
+                              {item.total === 0
+                                ? 'Sem IQ09'
+                                : `${item.found} de ${item.total}`}
+                              {item.fora > 0 ? ` · ${item.fora} fora` : ''}
+                            </small>
+                          </div>
+                        )
+                      })}
+                    </section>
+                  ))
+                )}
+              </section>
+
+              <section className="inventario-dash-block" aria-label="Inventário oficial">
+                <h3>Inventário oficial</h3>
+                {dashOfficial.length === 0 ? (
+                  <p>Nenhum inventário oficial com dados ainda.</p>
+                ) : (
+                  <div className="inventario-dash-official">
+                    {dashOfficial.map((item) => {
+                      const month = inventoryFromKey(item.monthKey)
+                      return (
+                        <button
+                          key={item.monthKey}
+                          type="button"
+                          className="inventario-dash-official-card"
+                          onClick={() => {
+                            if (month) onMonthOpenChange?.(monthTitle(month))
+                          }}
+                        >
+                          <span>{month ? month.year : item.monthKey}</span>
+                          <strong>{item.percent === null ? '—' : `${item.percent}%`}</strong>
+                          <small>
+                            {item.total === 0
+                              ? 'Sem IQ09'
+                              : `${item.found} de ${item.total} medidores`}
+                            {item.fora > 0 ? ` · ${item.fora} fora` : ''}
+                          </small>
+                        </button>
+                      )
+                    })}
+                  </div>
+                )}
+              </section>
+            </>
+          ) : null}
+        </div>
+      ) : (
+        <>
       <p className="inventario-panel-hint">
         Selecione um mês ou o inventário oficial do ano.
       </p>
@@ -1028,6 +1301,8 @@ export function InventarioPanel({
           </div>
         </section>
       ))}
+        </>
+      )}
     </div>
   )
 }

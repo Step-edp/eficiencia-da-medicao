@@ -2203,6 +2203,35 @@ export const api = {
       `/api/inventario/scans/${encodeURIComponent(id)}`,
       { method: 'DELETE' },
     ),
+  searchInventarioMedidor: (serial: string) =>
+    request<{
+      serial: string
+      items: Array<{
+        monthKey: string
+        inIq09: boolean
+        serialized: boolean
+        material: string
+        description: string
+        registeredAt: string | null
+      }>
+    }>(`/api/inventario/medidor?serial=${encodeURIComponent(serial)}`),
+  getInventarioDashboard: () =>
+    request<{
+      months: Array<{
+        monthKey: string
+        total: number
+        found: number
+        fora: number
+        percent: number | null
+      }>
+      official: Array<{
+        monthKey: string
+        total: number
+        found: number
+        fora: number
+        percent: number | null
+      }>
+    }>('/api/inventario/dashboard'),
   deleteRatmAssayDraft: (meter: string) =>
     request<{ ok: true }>(`/api/ratm-assay-drafts?meter=${encodeURIComponent(meter)}`, {
       method: 'DELETE',
