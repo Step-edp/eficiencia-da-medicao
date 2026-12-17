@@ -67,19 +67,6 @@ function buildYearMonths(year: number): InventoryMonth[] {
   return months
 }
 
-/** Ano atual e anterior, cada um com Janeiro → Dezembro. */
-function buildInventoryYears(reference = new Date(), yearCount = 2) {
-  const currentYear = reference.getFullYear()
-  const groups: Array<{ year: number; months: InventoryMonth[] }> = []
-
-  for (let offset = 0; offset < yearCount; offset += 1) {
-    const year = currentYear - offset
-    groups.push({ year, months: buildYearMonths(year) })
-  }
-
-  return groups
-}
-
 function officialInventory(year: number): InventoryMonth {
   return {
     key: `${year}-oficial`,
@@ -232,7 +219,9 @@ export function InventarioPanel({
   onMonthOpenChange,
   readOnly = false,
 }: InventarioPanelProps) {
-  const monthsByYear = useMemo(() => buildInventoryYears(), [])
+  const [periodKeys, setPeriodKeys] = useState<string[] | null>(null)
+  const [periodsError, setPeriodsError] = useState('')
+  const [expandedYears, setExpandedYears] = useState<number[]>([])
   const [activeTrailStep, setActiveTrailStep] = useState<InventarioTrailStepKey>('IQ09')
   const [completedStepKeys, setCompletedStepKeys] = useState<InventarioTrailStepKey[]>([])
   const [runningIq09, setRunningIq09] = useState(false)
@@ -317,6 +306,29 @@ export function InventarioPanel({
         if (!cancelled) setLoadingExport(false)
       })
 
+    return () => {
+      cancelled = true
+    }
+  }, [openMonthTitle])
+
+  useEffect(() => {
+    if (openMonthTitle) return
+    let cancelled = false
+    setPeriodsError('')
+    void api
+      .listInventarioPeriods()
+      .then((result) => {
+        if (!cancelled) setPeriodKeys(result.monthKeys)
+      })
+      .catch((error) => {
+        if (cancelled) return
+        setPeriodKeys([])
+        setPeriodsError(
+          error instanceof ApiError
+            ? error.message
+            : 'Não foi possível carregar os inventários.',
+        )
+      })
     return () => {
       cancelled = true
     }
@@ -1113,6 +1125,26 @@ export function InventarioPanel({
     )
   }
 
+  const inventoryYears = new Map<
+    number,
+    { months: InventoryMonth[]; official: boolean }
+  >()
+  for (const monthKey of periodKeys ?? []) {
+    const month = inventoryFromKey(monthKey)
+    if (!month) continue
+    const entry = inventoryYears.get(month.year) ?? { months: [], official: false }
+    if (monthKey.endsWith('-oficial')) entry.official = true
+    else entry.months.push(month)
+    inventoryYears.set(month.year, entry)
+  }
+  const visibleInventoryYears = [...inventoryYears.entries()]
+    .sort((left, right) => right[0] - left[0])
+    .map(([year, entry]) => ({
+      year,
+      official: entry.official,
+      months: entry.months.sort((left, right) => left.monthIndex - right.monthIndex),
+    }))
+
   const dashMonthsByYear = new Map<number, DashItem[]>()
   for (const item of dashMonths) {
     const year = Number(item.monthKey.slice(0, 4))
@@ -1269,38 +1301,77 @@ export function InventarioPanel({
       ) : (
         <>
       <p className="inventario-panel-hint">
-        Selecione um mês ou o inventário oficial do ano.
+        Expanda um ano para ver os meses com inventário.
       </p>
-      {monthsByYear.map((group) => (
-        <section key={group.year} className="inventario-year-block" aria-label={`Ano ${group.year}`}>
-          <header className="inventario-year-header">
-            <h3>{group.year}</h3>
-            <span>
-              {group.months.length} {group.months.length === 1 ? 'mês' : 'meses'}
-            </span>
-          </header>
-          <button
-            type="button"
-            className="inventario-month-btn inventario-oficial-btn"
-            onClick={() => onMonthOpenChange?.(monthTitle(officialInventory(group.year)))}
-          >
-            Inventário oficial
-          </button>
-          <div className="inventario-months" role="list">
-            {group.months.map((month) => (
+      {periodsError ? <p className="inventario-meter-error">{periodsError}</p> : null}
+      {periodKeys === null ? (
+        <p className="inventario-panel-hint">Carregando inventários…</p>
+      ) : visibleInventoryYears.length === 0 ? (
+        <p className="inventario-panel-hint">Nenhum inventário cadastrado ainda.</p>
+      ) : (
+        visibleInventoryYears.map((group) => {
+          const expanded = expandedYears.includes(group.year)
+          const monthCountLabel =
+            group.months.length === 0
+              ? 'Inventário oficial'
+              : `${group.months.length} ${group.months.length === 1 ? 'mês' : 'meses'}`
+          return (
+            <section
+              key={group.year}
+              className="inventario-year-block"
+              aria-label={`Ano ${group.year}`}
+            >
               <button
-                key={month.key}
                 type="button"
-                role="listitem"
-                className="inventario-month-btn"
-                onClick={() => onMonthOpenChange?.(monthTitle(month))}
+                className="inventario-year-header inventario-year-toggle"
+                aria-expanded={expanded}
+                onClick={() =>
+                  setExpandedYears((current) =>
+                    current.includes(group.year)
+                      ? current.filter((year) => year !== group.year)
+                      : [...current, group.year],
+                  )
+                }
               >
-                <span className="inventario-month-name">{month.monthLabel}</span>
+                <h3>
+                  {expanded ? '▾' : '▸'} {group.year}
+                </h3>
+                <span>{monthCountLabel}</span>
               </button>
-            ))}
-          </div>
-        </section>
-      ))}
+              {expanded ? (
+                <>
+                  {group.official ? (
+                    <button
+                      type="button"
+                      className="inventario-month-btn inventario-oficial-btn"
+                      onClick={() =>
+                        onMonthOpenChange?.(monthTitle(officialInventory(group.year)))
+                      }
+                    >
+                      Inventário oficial
+                    </button>
+                  ) : null}
+                  {group.months.length > 0 ? (
+                    <div className="inventario-months" role="list">
+                      {group.months.map((month) => (
+                        <button
+                          key={month.key}
+                          type="button"
+                          role="listitem"
+                          className="inventario-month-btn"
+                          onClick={() => onMonthOpenChange?.(monthTitle(month))}
+                        >
+                          <span className="inventario-month-name">{month.monthLabel}</span>
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
+                </>
+              ) : null}
+            </section>
+          )
+        })
+      )}
         </>
       )}
     </div>

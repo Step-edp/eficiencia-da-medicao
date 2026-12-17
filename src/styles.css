@@ -1924,6 +1924,18 @@ button {
   gap: 0.75rem;
 }
 
+.inventario-year-toggle {
+  width: 100%;
+  margin: 0;
+  padding: 0.15rem 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
 .inventario-year-header h3 {
   margin: 0;
   font-size: 1.05rem;

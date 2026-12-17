@@ -65,6 +65,7 @@ import {
 } from './routes/inventario-scans.js'
 import {
   getInventarioDashboard,
+  listInventarioPeriods,
   searchInventarioMedidor,
 } from './routes/inventario-consulta.js'
 import {
@@ -476,6 +477,7 @@ async function start() {
   )
   app.delete('/api/memoria-massa/notas/:id', requireAuth, memoriaMassaNotasRoutes.remove)
 
+  app.get('/api/inventario/periodos', requireAuth, listInventarioPeriods)
   app.get('/api/inventario/medidor', requireAuth, searchInventarioMedidor)
   app.get('/api/inventario/dashboard', requireAuth, getInventarioDashboard)
   app.get('/api/inventario/iq09/:monthKey/download', requireAuth, downloadIq09Export)

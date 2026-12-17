@@ -19,6 +19,23 @@ function sortRank(monthKey: string) {
   return year * 100 + Number(monthKey.slice(5, 7))
 }
 
+export async function listInventarioPeriods(_req: Request, res: Response) {
+  const result = await query<{ month_key: string }>(
+    `SELECT month_key
+     FROM iq09_exports
+     WHERE jsonb_typeof(rows_json) = 'array' AND jsonb_array_length(rows_json) > 0
+     UNION
+     SELECT DISTINCT month_key
+     FROM inventario_scans`,
+  )
+
+  const monthKeys = result.rows
+    .map((row) => row.month_key)
+    .filter((monthKey) => MONTH_KEY_RE.test(monthKey))
+
+  res.json({ monthKeys })
+}
+
 export async function searchInventarioMedidor(req: Request, res: Response) {
   const serial =
     typeof req.query.serial === 'string' ? normalizeSerial(req.query.serial) : ''

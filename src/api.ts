@@ -2203,6 +2203,8 @@ export const api = {
       `/api/inventario/scans/${encodeURIComponent(id)}`,
       { method: 'DELETE' },
     ),
+  listInventarioPeriods: () =>
+    request<{ monthKeys: string[] }>('/api/inventario/periodos'),
   searchInventarioMedidor: (serial: string) =>
     request<{
       serial: string
