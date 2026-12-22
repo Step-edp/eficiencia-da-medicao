@@ -166,6 +166,7 @@ import {
   updateInspectionWpa,
   updateInspectionObservations,
   updateInspectionExtracted,
+  updateInspectionDocumentManual,
   adjustScheduleDateFromDocument,
   listScheduleDateAdjustments,
   getDeviationAnalysis,
@@ -765,6 +766,12 @@ async function start() {
     requireAuth,
     rejectLabMedicaoViewOnlyMutations,
     updateInspectionExtracted,
+  )
+  app.patch(
+    '/api/meter-schedules/:id/inspection-document-manual',
+    requireAuth,
+    rejectLabMedicaoViewOnlyMutations,
+    updateInspectionDocumentManual,
   )
   app.patch(
     '/api/meter-schedules/:id/inspection-observations',

@@ -53,6 +53,7 @@ type InspectionDocumentRow = {
   extracted_client?: string | null
   extracted_observations?: string | null
   extracted_fields_manual?: boolean
+  document_manual?: boolean
   blocked: boolean
   block_reason: string | null
   created_at: Date
@@ -2144,8 +2145,9 @@ function mapInspectionDocumentRow(
     lacreMatches: compareSeal(row.extracted_lacre, registeredLacre),
     coverSealMatches: compareSeal(row.extracted_cover_seal, registeredCoverSeal),
     readingMatches: compareReading(row.extracted_reading, registeredReading),
-    blocked: evaluation.blocked,
-    blockReason: evaluation.reason,
+    blocked: row.document_manual ? false : evaluation.blocked,
+    blockReason: row.document_manual ? null : evaluation.reason,
+    documentManual: row.document_manual === true,
     createdAt: row.created_at.toISOString(),
     createdByUserId: row.created_by_user_id,
     createdByName: row.created_by_name ?? null,
@@ -2157,7 +2159,7 @@ async function repairEncontradoReading(
   rows: Array<Omit<InspectionDocumentRow, 'file_data'>>,
 ) {
   for (const row of rows) {
-    if (row.extracted_fields_manual) continue
+    if (row.extracted_fields_manual || row.document_manual) continue
 
     const file = await query<{ file_data: Buffer }>(
       `SELECT file_data FROM meter_inspection_documents WHERE id = $1`,
@@ -2243,7 +2245,7 @@ async function repairExtractedNote(
   if (!significant) return
 
   for (const row of rows) {
-    if (row.extracted_fields_manual) continue
+    if (row.extracted_fields_manual || row.document_manual) continue
     if (significantNumericId(row.extracted_note) === significant) continue
     if (!row.id) continue
 
@@ -2280,7 +2282,7 @@ async function repairExtractedLacre(
   }>,
 ) {
   for (const row of rows) {
-    if (row.extracted_fields_manual) continue
+    if (row.extracted_fields_manual || row.document_manual) continue
     if (row.extracted_lacre?.trim()) continue
     if (!row.id) continue
 
@@ -2361,10 +2363,12 @@ function enqueueRepairExtractedClient(
     extracted_client?: string | null
     extracted_reading?: string | null
     extracted_fields_manual?: boolean | null
+    document_manual?: boolean | null
   }>,
 ) {
   for (const row of rows) {
     if (!row.id) continue
+    if (row.extracted_fields_manual || row.document_manual) continue
     if (!needsClientRepair(row) && !needsReadingRepair(row)) continue
     if (clientRepairJobs.has(row.id)) continue
     const documentId = row.id
@@ -2407,6 +2411,7 @@ async function backfillMissingExtractions(
   rows: Array<Omit<InspectionDocumentRow, 'file_data'>>,
 ) {
   for (const row of rows) {
+    if (row.document_manual) continue
     const needsSchedule = !row.extracted_scheduled_at?.trim()
     const needsRetirado = !row.extracted_meter_retirado?.trim()
     const needsCoverSeal = !row.extracted_cover_seal?.trim()
@@ -2489,7 +2494,7 @@ async function repairMeterToiCollisions(
   expectedLacre: string | null,
 ) {
   for (const row of rows) {
-    if (row.extracted_fields_manual) continue
+    if (row.extracted_fields_manual || row.document_manual) continue
     if (row.doc_type === 'comunicado') continue
     const meterLooksLikeToi = sameNumericId(row.extracted_meter, row.extracted_toi)
     const retiradoLooksLikeToi = sameNumericId(row.extracted_meter_retirado, row.extracted_toi)
@@ -2753,7 +2758,7 @@ export async function listInspectionDocuments(req: Request, res: Response) {
             d.extracted_lacre,
             d.extracted_cover_seal, d.extracted_cover_seal_2, d.extracted_reading, d.extracted_scheduled_at,
             d.extracted_installation, d.extracted_toi, d.extracted_note, d.extracted_client,
-            d.extracted_fields_manual, d.blocked, d.block_reason, d.created_at, d.created_by_user_id,
+            d.extracted_fields_manual, d.document_manual, d.blocked, d.block_reason, d.created_at, d.created_by_user_id,
             u.registration AS created_by_registration, u.name AS created_by_name
      FROM meter_inspection_documents d
      LEFT JOIN users u ON u.id = d.created_by_user_id
@@ -3602,6 +3607,7 @@ async function evaluateInspectionAnalysisCompletion(
     DocumentForInspectionAggregate & {
       extracted_cover_seal_2: string | null
       extracted_scheduled_at: string | null
+      document_manual: boolean | null
       blocked: boolean
       block_reason: string | null
     }
@@ -3609,7 +3615,7 @@ async function evaluateInspectionAnalysisCompletion(
     `SELECT DISTINCT ON (doc_type)
             doc_type, extracted_meter, extracted_meter_retirado, extracted_lacre,
             extracted_cover_seal, extracted_cover_seal_2, extracted_reading, extracted_scheduled_at,
-            extracted_installation, extracted_toi, extracted_note, blocked, block_reason
+            extracted_installation, extracted_toi, extracted_note, document_manual, blocked, block_reason
      FROM meter_inspection_documents
      WHERE meter_schedule_id = ANY($1::text[])
      ORDER BY doc_type, created_at DESC`,
@@ -3635,8 +3641,10 @@ async function evaluateInspectionAnalysisCompletion(
   const scheduleDateLabel = formatAvailableSlot(row.scheduled_at)
 
   const summary = aggregateInspectionForSchedule(row, documents.rows)
+  const documentManual =
+    documents.rows.length > 0 && documents.rows.every((doc) => doc.document_manual === true)
   const ignorable = notApplicableWaivers(row)
-  if (summary.anyBlocked && summary.blockReasons) {
+  if (!documentManual && summary.anyBlocked && summary.blockReasons) {
     for (const reason of summary.blockReasons.split('|')) {
       const trimmed = reason.trim()
       if (!trimmed || isIgnorableRegisteredDivergence(trimmed, ignorable)) continue
@@ -3670,10 +3678,10 @@ async function evaluateInspectionAnalysisCompletion(
     documents.rows,
     (doc) => doc.extracted_meter_retirado?.trim() || doc.extracted_meter?.trim() || null,
   )
-  if (!hasInspectionText(documentoMeter)) {
+  if (!documentManual && !hasInspectionText(documentoMeter)) {
     reasons.push('Medidor retirado não informado no documento.')
   }
-  if (hasToiDocument) {
+  if (!documentManual && hasToiDocument) {
     if (!hasInspectionText(firstFilledDocumentField(documents.rows, (doc) => doc.extracted_lacre))) {
       reasons.push('Lacre do invólucro não informado no documento.')
     }
@@ -3683,11 +3691,15 @@ async function evaluateInspectionAnalysisCompletion(
       reasons.push('Lacre da tampa não informado no documento.')
     }
   }
-  if (!hasInspectionText(firstFilledDocumentField(documents.rows, (doc) => doc.extracted_reading))) {
+  if (
+    !documentManual &&
+    !hasInspectionText(firstFilledDocumentField(documents.rows, (doc) => doc.extracted_reading))
+  ) {
     reasons.push('Leitura não informada no documento.')
   }
 
   for (const doc of documents.rows) {
+    if (documentManual) continue
     if (doc.blocked && doc.block_reason) {
       if (isIgnorableRegisteredDivergence(doc.block_reason, ignorable)) continue
       if (meterDivergenceWaivedByConference(doc.block_reason, row.inspection_wpa_meter)) continue
@@ -3704,7 +3716,7 @@ async function evaluateInspectionAnalysisCompletion(
     }
   }
 
-  if (!hasInspectionText(pickExtractedScheduledAt(documents.rows))) {
+  if (!documentManual && !hasInspectionText(pickExtractedScheduledAt(documents.rows))) {
     reasons.push('Data de agendamento não informada no documento.')
   }
   if (!hasInspectionText(scheduleMeterFields.scheduleMeter)) {
@@ -4305,6 +4317,35 @@ export async function updateInspectionWpa(req: Request, res: Response) {
 }
 
 const MAX_EXTRACTED_FIELD = 80
+
+export async function updateInspectionDocumentManual(req: Request, res: Response) {
+  const meterScheduleId = typeof req.params.id === 'string' ? req.params.id : ''
+  if (!(await canManageInspectionDocuments(req))) {
+    res.status(403).json({
+      error: 'Somente administradores e usuários do Laboratório de Medição podem marcar o TOI manual.',
+    })
+    return
+  }
+  const manual = req.body?.manual === true
+  const scheduleIds = await listEntradaScheduleIdsForSchedule(meterScheduleId)
+  const documentScheduleIds = scheduleIds.length ? scheduleIds : [meterScheduleId]
+  await query(
+    `UPDATE meter_inspection_documents
+     SET document_manual = $2
+     WHERE meter_schedule_id = ANY($1::text[])`,
+    [documentScheduleIds, manual],
+  )
+  await writeAuditLog(req, {
+    action: 'update',
+    entityType: 'meter_schedule',
+    entityId: meterScheduleId,
+    summary: manual
+      ? `TOI marcado como manual no agendamento ${meterScheduleId}`
+      : `TOI desmarcado como manual no agendamento ${meterScheduleId}`,
+    newData: { manual },
+  })
+  res.json({ ok: true, manual })
+}
 
 export async function updateInspectionExtracted(req: Request, res: Response) {
   const meterScheduleId = typeof req.params.id === 'string' ? req.params.id : ''

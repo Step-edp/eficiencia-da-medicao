@@ -3113,6 +3113,26 @@ button {
   letter-spacing: 0.04em;
 }
 
+.inspection-document-manual-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  margin-left: 0.45rem;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.78rem;
+  color: #d7f7ff;
+  cursor: pointer;
+}
+
+.inspection-document-manual-flag input {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: #18d8f0;
+  cursor: pointer;
+}
+
 .inspection-document-comparison-item strong {
   font-size: 0.95rem;
   font-weight: 600;

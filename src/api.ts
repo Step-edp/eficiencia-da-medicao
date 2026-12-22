@@ -994,6 +994,7 @@ export type InspectionDocumentRecord = {
   readingMatches?: boolean | null
   blocked: boolean
   blockReason: string | null
+  documentManual?: boolean
   createdAt: string
   createdByUserId: string | null
   createdByName?: string | null
@@ -2733,6 +2734,11 @@ export const api = {
     request<{ ok: true }>(
       `/api/meter-schedules/${meterScheduleId}/reopen-inspection-analysis`,
       { method: 'POST' },
+    ),
+  updateInspectionDocumentManual: (meterScheduleId: string, manual: boolean) =>
+    request<{ ok: true; manual: boolean }>(
+      `/api/meter-schedules/${meterScheduleId}/inspection-document-manual`,
+      { method: 'PATCH', body: JSON.stringify({ manual }) },
     ),
   updateInspectionExtracted: (
     meterScheduleId: string,

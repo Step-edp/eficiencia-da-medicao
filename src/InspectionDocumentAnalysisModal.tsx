@@ -472,6 +472,7 @@ function buildInspectionAnalysisReasons({
   hasToi,
   hasComunicado,
   blockReason,
+  documentManual,
   requireToiFields,
   campoMeter,
   documentoMeter,
@@ -491,6 +492,7 @@ function buildInspectionAnalysisReasons({
   hasToi: boolean
   hasComunicado: boolean
   blockReason: string | null
+  documentManual: boolean
   requireToiFields: boolean
   campoMeter: string | null | undefined
   documentoMeter: string | null | undefined
@@ -526,19 +528,21 @@ function buildInspectionAnalysisReasons({
     !isIgnorableNotApplicableReason(blockReason, { skipLacre, skipCover, skipMeter, skipReading })
       ? blockReason
       : null,
-    skipMeter
+    skipMeter || documentManual
       ? null
       : missingFieldReason(documentoMeter, 'Medidor retirado não informado no documento.'),
-    requireToiFields && !skipLacre
+    requireToiFields && !skipLacre && !documentManual
       ? missingFieldReason(documentoLacre, 'Lacre do invólucro não informado no documento.')
       : null,
-    requireToiFields && !skipCover
+    requireToiFields && !skipCover && !documentManual
       ? missingFieldReason(documentoCoverSeal, 'Lacre da tampa não informado no documento.')
       : null,
-    skipReading
+    skipReading || documentManual
       ? null
       : missingFieldReason(documentoReading, 'Leitura não informada no documento.'),
-    missingFieldReason(documentoScheduledAt, 'Data de agendamento não informada no documento.'),
+    documentManual
+      ? null
+      : missingFieldReason(documentoScheduledAt, 'Data de agendamento não informada no documento.'),
     skipMeter
       ? null
       : missingFieldReason(scheduleMeter, 'Medidor não informado no agendamento.'),
@@ -576,6 +580,7 @@ type InspectionDocumentAnalysisContext = {
   }
   documentDrafts: Record<string, DocumentFieldsDraft>
   canEditWpa: boolean
+  documentManual: boolean
 }
 
 function resolveDocumentAnalysisStatus(
@@ -590,6 +595,7 @@ function resolveDocumentAnalysisStatus(
     wpaDraft,
     documentDrafts,
     canEditWpa,
+    documentManual,
   } = context
   const campoMeter = canEditWpa ? wpaDraft.meter : conference?.campoMeter
   const campoLacre = canEditWpa ? wpaDraft.lacre : conference?.campoLacre
@@ -612,15 +618,16 @@ function resolveDocumentAnalysisStatus(
     ? wpaDraft.scheduleMeter
     : (conference?.scheduleMeter ?? document.registeredMeter ?? registeredMeter)
   const requireToiFields = hasToi || document.docType === 'toi' || document.docType === 'ambos'
-  const effectiveBlockReason =
-    shouldSuppressMeterBlockReason(
-      document.blockReason,
-      documentoMeter,
-      scheduleMeterValue,
-      campoMeter,
-    ) ||
-    shouldSuppressSealBlockReason(document.blockReason, documentoLacre, scheduleLacreValue) ||
-    shouldSuppressNotApplicableBlockReason(document.blockReason, wpaDraft)
+  const effectiveBlockReason = documentManual
+    ? null
+    : shouldSuppressMeterBlockReason(
+          document.blockReason,
+          documentoMeter,
+          scheduleMeterValue,
+          campoMeter,
+        ) ||
+        shouldSuppressSealBlockReason(document.blockReason, documentoLacre, scheduleLacreValue) ||
+        shouldSuppressNotApplicableBlockReason(document.blockReason, wpaDraft)
       ? null
       : document.blockReason
   const waivers = notApplicableWaivers(wpaDraft)
@@ -629,32 +636,35 @@ function resolveDocumentAnalysisStatus(
     parseWpaConferenceOption(campoLacre),
     parseWpaConferenceOption(campoCoverSeal),
     parseWpaConferenceOption(campoReading),
-    documentoScheduledAt,
+    documentManual ? 'manual' : documentoScheduledAt,
     conference?.scheduleScheduleDate,
   ]
   if (!waivers.skipMeter) {
-    completenessFields.push(documentoMeter, scheduleMeterValue)
+    if (!documentManual) completenessFields.push(documentoMeter)
+    completenessFields.push(scheduleMeterValue)
   }
   if (!waivers.skipLacre) {
     completenessFields.push(scheduleLacreValue)
   }
-  if (!waivers.skipReading) {
+  if (!waivers.skipReading && !documentManual) {
     completenessFields.push(documentoReading)
   }
-  if (requireToiFields && !waivers.skipLacre) {
+  if (requireToiFields && !waivers.skipLacre && !documentManual) {
     completenessFields.push(documentoLacre)
   }
-  if (requireToiFields && !waivers.skipCover) {
+  if (requireToiFields && !waivers.skipCover && !documentManual) {
     completenessFields.push(documentoCoverSeal)
   }
   if (documentoCoverSeal2 && !waivers.skipCover) {
-    completenessFields.push(parseWpaConferenceOption(campoCoverSeal2), documentoCoverSeal2)
+    completenessFields.push(parseWpaConferenceOption(campoCoverSeal2))
+    if (!documentManual) completenessFields.push(documentoCoverSeal2)
   }
   const analysisComplete = inspectionAnalysisComplete(completenessFields)
   const reasons = buildInspectionAnalysisReasons({
     hasToi,
     hasComunicado,
     blockReason: effectiveBlockReason,
+    documentManual,
     requireToiFields,
     campoMeter,
     documentoMeter,
@@ -757,6 +767,11 @@ function ComparisonField({
   documentoEditable = false,
   onCampoChange,
   onDocumentoChange,
+  showManual = false,
+  manualChecked = false,
+  manualEditable = false,
+  documentManual = false,
+  onManualChange,
   showAdjust = false,
   adjusted = false,
   adjusting = false,
@@ -782,6 +797,11 @@ function ComparisonField({
   documentoEditable?: boolean
   onCampoChange?: (value: string) => void
   onDocumentoChange?: (value: string) => void
+  showManual?: boolean
+  manualChecked?: boolean
+  manualEditable?: boolean
+  documentManual?: boolean
+  onManualChange?: (checked: boolean) => void
   showAdjust?: boolean
   adjusted?: boolean
   adjusting?: boolean
@@ -799,6 +819,7 @@ function ComparisonField({
   const agendamentoRequired = agendamentoEmpty !== 'Não aplicável'
   const agendamentoFilled = Boolean(agendamento?.trim())
   const wpaMatches = wpaConferenceMatches(campo)
+  const documentUnread = !documentManual && !hasConferenceValue(documento)
   const matches = wpaRequired
     ? agendamentoRequired &&
       !agendamentoFilled &&
@@ -806,8 +827,12 @@ function ComparisonField({
       ? wpaMatches === false
         ? false
         : null
-      : wpaMatches
-    : conferenceMatches([campo, documento, agendamento], kind)
+      : documentUnread && wpaMatches === true
+        ? null
+        : wpaMatches
+    : documentManual
+      ? true
+      : conferenceMatches([campo, documento, agendamento], kind)
   return (
     <div className="inspection-document-comparison">
       <dt>{label}</dt>
@@ -838,7 +863,20 @@ function ComparisonField({
             )}
           </div>
           <div className="inspection-document-comparison-item">
-            <span className="inspection-document-comparison-label">Documento</span>
+            <span className="inspection-document-comparison-label">
+              Documento
+              {showManual ? (
+                <label className="inspection-document-manual-flag">
+                  <input
+                    type="checkbox"
+                    checked={manualChecked}
+                    disabled={!manualEditable}
+                    onChange={(event) => onManualChange?.(event.target.checked)}
+                  />
+                  Manual
+                </label>
+              ) : null}
+            </span>
             {documentoEditable ? (
               <input
                 type="text"
@@ -998,6 +1036,8 @@ export function InspectionDocumentAnalysisModal({
     scheduleMeter: '',
   })
   const [documentDrafts, setDocumentDrafts] = useState<Record<string, DocumentFieldsDraft>>({})
+  const [documentManual, setDocumentManual] = useState(false)
+  const [savingDocumentManual, setSavingDocumentManual] = useState(false)
   const wpaSaveTimerRef = useRef<number | null>(null)
   const documentSaveTimerRef = useRef<number | null>(null)
   const observationsTimerRef = useRef<number | null>(null)
@@ -1038,6 +1078,10 @@ export function InspectionDocumentAnalysisModal({
     try {
       const response = await api.listInspectionDocuments(scheduleId)
       setDocuments(response.documents)
+      setDocumentManual(
+        response.documents.length > 0 &&
+          response.documents.every((document) => document.documentManual === true),
+      )
       setCanDelete(!viewOnly && response.canDelete)
       setDeleteBlockedReason(viewOnly ? null : response.deleteBlockedReason)
       setHasToi(response.hasToi)
@@ -1227,6 +1271,7 @@ export function InspectionDocumentAnalysisModal({
       wpaDraft,
       documentDrafts,
       canEditWpa,
+      documentManual,
     }),
     [
       hasToi,
@@ -1236,6 +1281,7 @@ export function InspectionDocumentAnalysisModal({
       wpaDraft,
       documentDrafts,
       canEditWpa,
+      documentManual,
     ],
   )
 
@@ -1478,6 +1524,28 @@ export function InspectionDocumentAnalysisModal({
     },
     [scheduleId],
   )
+
+  const handleDocumentManualChange = async (checked: boolean) => {
+    setSavingDocumentManual(true)
+    setFeedback(null)
+    try {
+      await api.updateInspectionDocumentManual(scheduleId, checked)
+      setDocumentManual(checked)
+      setDocuments((current) =>
+        current.map((document) => ({ ...document, documentManual: checked })),
+      )
+    } catch (error) {
+      setFeedback({
+        type: 'error',
+        message:
+          error instanceof ApiError
+            ? error.message
+            : 'Não foi possível marcar o documento como manual.',
+      })
+    } finally {
+      setSavingDocumentManual(false)
+    }
+  }
 
   const handleDocumentoChange = useCallback(
     (
@@ -2046,6 +2114,11 @@ export function InspectionDocumentAnalysisModal({
                     onCampoChange={(value) => handleWpaChange('meter', value)}
                     onDocumentoChange={(value) => handleDocumentoChange(document.docType, 'meter', value)}
                     onAgendamentoChange={(value) => handleWpaChange('scheduleMeter', value)}
+                    showManual
+                    manualChecked={documentManual}
+                    manualEditable={canEditWpa && !analysisCompleted && !viewOnly && !savingDocumentManual}
+                    documentManual={documentManual}
+                    onManualChange={(checked) => void handleDocumentManualChange(checked)}
                   />
                   <ComparisonField
                     label="Leitura"
@@ -2058,6 +2131,7 @@ export function InspectionDocumentAnalysisModal({
                     onDocumentoChange={(value) =>
                       handleDocumentoChange(document.docType, 'reading', value)
                     }
+                    documentManual={documentManual}
                   />
                   <ComparisonField
                     label="Lacre da tampa"
@@ -2071,6 +2145,7 @@ export function InspectionDocumentAnalysisModal({
                     onDocumentoChange={(value) =>
                       handleDocumentoChange(document.docType, 'coverSeal', value)
                     }
+                    documentManual={documentManual}
                   />
                   <ComparisonField
                     label="Lacre da tampa (2)"
@@ -2084,6 +2159,7 @@ export function InspectionDocumentAnalysisModal({
                     onDocumentoChange={(value) =>
                       handleDocumentoChange(document.docType, 'coverSeal2', value)
                     }
+                    documentManual={documentManual}
                   />
                   <ComparisonField
                     label="Lacre do invólucro"
@@ -2100,6 +2176,7 @@ export function InspectionDocumentAnalysisModal({
                     agendamentoInputKind="text"
                     onCampoChange={(value) => handleWpaChange('lacre', value)}
                     onDocumentoChange={(value) => handleDocumentoChange(document.docType, 'lacre', value)}
+                    documentManual={documentManual}
                     onAgendamentoChange={(value) => handleWpaChange('scheduleLacre', value)}
                     agendamentoPhoto={envelopePhoto}
                     onPreviewAgendamentoPhoto={() =>
@@ -2121,6 +2198,7 @@ export function InspectionDocumentAnalysisModal({
                     onDocumentoChange={(value) =>
                       handleDocumentoChange(document.docType, 'scheduledAt', value)
                     }
+                    documentManual={documentManual}
                     showAdjust={canEditWpa}
                     adjusted={conference?.scheduleDateAdjusted === true}
                     adjusting={adjustingDocType === document.docType}

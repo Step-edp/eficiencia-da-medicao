@@ -1322,6 +1322,8 @@ export async function migrate() {
   await query(`
     ALTER TABLE meter_inspection_documents
       ADD COLUMN IF NOT EXISTS extracted_fields_manual BOOLEAN NOT NULL DEFAULT FALSE;
+    ALTER TABLE meter_inspection_documents
+      ADD COLUMN IF NOT EXISTS document_manual BOOLEAN NOT NULL DEFAULT FALSE;
   `)
 
   await query(`
