@@ -2238,6 +2238,7 @@ async function repairExtractedNote(
     id?: string
     extracted_note: string | null
     extracted_fields_manual?: boolean | null
+    document_manual?: boolean | null
   }>,
   expectedNote: string,
 ) {
@@ -2279,6 +2280,7 @@ async function repairExtractedLacre(
     id?: string
     extracted_lacre?: string | null
     extracted_fields_manual?: boolean | null
+    document_manual?: boolean | null
   }>,
 ) {
   for (const row of rows) {
@@ -2392,6 +2394,7 @@ async function repairExtractedClient(
     id?: string
     extracted_client?: string | null
     extracted_fields_manual?: boolean | null
+    document_manual?: boolean | null
   }>,
 ) {
   enqueueRepairExtractedClient(rows)
@@ -2931,10 +2934,11 @@ export async function getScheduleEntryComparisons(req: Request, res: Response) {
       | 'extracted_client'
       | 'extracted_lacre'
       | 'extracted_fields_manual'
+      | 'document_manual'
     >
   >(
     `SELECT id, doc_type, extracted_cover_seal, extracted_reading, extracted_scheduled_at,
-            extracted_installation, extracted_toi, extracted_note, extracted_client, extracted_lacre, extracted_fields_manual
+            extracted_installation, extracted_toi, extracted_note, extracted_client, extracted_lacre, extracted_fields_manual, document_manual
      FROM meter_inspection_documents
      WHERE meter_schedule_id = $1`,
     [meterScheduleId],
@@ -2973,8 +2977,9 @@ export async function getScheduleExtractedClient(req: Request, res: Response) {
     extracted_client: string | null
     extracted_reading: string | null
     extracted_fields_manual: boolean | null
+    document_manual: boolean | null
   }>(
-    `SELECT id, doc_type, extracted_client, extracted_reading, extracted_fields_manual
+    `SELECT id, doc_type, extracted_client, extracted_reading, extracted_fields_manual, document_manual
      FROM meter_inspection_documents
      WHERE meter_schedule_id = $1`,
     [meterScheduleId],
